@@ -68,16 +68,26 @@ export interface TranscriptSemester {
 
 export interface TranscriptStudent {
   id: number
+  nine: string | null
   firstName: string
   lastName: string | null
-  sex: string
-  birthday: string
+  sex: string | null
+  birthday: string | null
   birthplace: string | null
-  class: string
+  class: Level
+}
+
+export interface TranscriptInstitution {
+  name: string
+  domain: string
+  faculty: string
 }
 
 export interface Transcript {
   student: TranscriptStudent
+  /** Année de présence (année de fin) : courante au niveau courant, dernière notée sur un niveau passé. */
+  academicYear: number | null
+  institution: TranscriptInstitution
   semesters: TranscriptSemester[]
   annualResult: AcademicStatusLabel
   cumulExpired: boolean
