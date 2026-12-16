@@ -81,6 +81,8 @@ export interface TranscriptInstitution {
   name: string
   domain: string
   faculty: string
+  program: string
+  programCode: string
 }
 
 export interface Transcript {
