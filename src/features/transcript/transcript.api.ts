@@ -46,6 +46,12 @@ export async function calculateAllAnnualResults(): Promise<void> {
   await apiClient.post('/annual-results/calculations', {})
 }
 
+/** Le back nomme le fichier : `filename*` garde les accents, `filename` en est le repli ASCII. */
+function attachmentName(disposition: string): string | undefined {
+  const encoded = /filename\*=utf-8''([^;]+)/i.exec(disposition)?.[1]
+  return encoded ? decodeURIComponent(encoded) : /filename="([^"]+)"/.exec(disposition)?.[1]
+}
+
 /** Même URL que le bulletin JSON : seul le header `Accept` fait revenir le PDF. */
 export async function downloadTranscriptPdf(studentId: number): Promise<void> {
   const response = await apiClient.get(`/students/${studentId}/transcript`, {
@@ -55,7 +61,8 @@ export async function downloadTranscriptPdf(studentId: number): Promise<void> {
   const url = URL.createObjectURL(response.data as Blob)
   const link = document.createElement('a')
   link.href = url
-  link.download = `fiche-resultats-${studentId}.pdf`
+  link.download =
+    attachmentName(String(response.headers['content-disposition'] ?? '')) ?? `fiche-resultats-${studentId}.pdf`
   link.click()
   URL.revokeObjectURL(url)
 }
