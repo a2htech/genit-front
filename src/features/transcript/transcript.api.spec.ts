@@ -13,7 +13,8 @@ import {
 } from './transcript.api'
 
 // Bun n'a pas de DOM : le lien de téléchargement du PDF est simulé.
-Object.assign(globalThis, { document: { createElement: () => ({ click: () => {} }) } })
+const link = { href: '', download: '', click: () => {} }
+Object.assign(globalThis, { document: { createElement: () => link } })
 spyOn(URL, 'createObjectURL').mockReturnValue('blob:pdf')
 
 testApiCalls([
@@ -36,6 +37,16 @@ it('asks the transcript as a PDF through the Accept header', async () => {
   await downloadTranscriptPdf(5)
   expect(config?.headers.Accept).toBe('application/pdf')
   expect(config?.responseType).toBe('blob')
+})
+
+it('saves the PDF under the name the back gives it', async () => {
+  mockApi(() => ({
+    headers: {
+      'content-disposition': `attachment; filename="RAKOTO Hery (L1).pdf"; filename*=utf-8''RAKOTO%20H%C3%A9ry%20%28L1%29.pdf`,
+    },
+  }))
+  await downloadTranscriptPdf(5)
+  expect(link.download).toBe('RAKOTO Héry (L1).pdf')
 })
 
 it('reads a 404 on a past level as not enough scores', async () => {

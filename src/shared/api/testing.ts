@@ -5,7 +5,11 @@ import { apiClient } from './client'
 /** Une page Laravel unique : sert à la fois d'enveloppe `{ data }` et de réponse paginée. */
 export const BODY = { data: [{ id: 1 }], meta: { last_page: 1 } }
 
-type Reply = (config: InternalAxiosRequestConfig) => { status?: number; data?: unknown }
+type Reply = (config: InternalAxiosRequestConfig) => {
+  status?: number
+  data?: unknown
+  headers?: Record<string, string>
+}
 
 /** Remplace le transport d'apiClient et note chaque appel en « MÉTHODE /url?query corps ». */
 export function mockApi(reply: Reply = () => ({ data: BODY })): string[] {
@@ -13,8 +17,8 @@ export function mockApi(reply: Reply = () => ({ data: BODY })): string[] {
   apiClient.defaults.adapter = async (config) => {
     const url = axios.getUri({ url: config.url, params: config.params })
     requests.push([config.method?.toUpperCase(), url, config.data].filter(Boolean).join(' '))
-    const { status = 200, data } = reply(config)
-    const response = { status, statusText: '', data, headers: {}, config }
+    const { status = 200, data, headers = {} } = reply(config)
+    const response = { status, statusText: '', data, headers, config }
     if (status >= 400) throw new AxiosError(`HTTP ${status}`, undefined, config, undefined, response)
     return response
   }
