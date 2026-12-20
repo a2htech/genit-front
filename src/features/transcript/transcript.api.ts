@@ -78,6 +78,18 @@ export async function downloadTranscript(studentId: number, format: TranscriptFi
   )
 }
 
+export async function downloadTranscriptForClass(
+  studentId: number,
+  level: Level,
+  format: TranscriptFileFormat,
+): Promise<void> {
+  await downloadFile(
+    `/students/${studentId}/transcripts/${level}`,
+    TRANSCRIPT_MIME[format],
+    `fiche-resultats-${studentId}-${level}.${format}`,
+  )
+}
+
 const DECISION_LISTS_MIME = {
   pdf: 'application/pdf',
   xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

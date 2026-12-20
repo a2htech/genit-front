@@ -6,6 +6,7 @@ import {
   calculateAnnualResultsForClass,
   downloadDecisionLists,
   downloadTranscript,
+  downloadTranscriptForClass,
   fetchAnnualResults,
   fetchAnnualResultsSummary,
   fetchStudentsMissingAnnualResults,
@@ -23,6 +24,8 @@ testApiCalls([
   ['GET /students/5/transcripts/L1', () => fetchTranscriptForClass(5, 'L1'), BODY.data],
   ['GET /students/5/transcript', () => downloadTranscript(5, 'pdf')],
   ['GET /students/5/transcript', () => downloadTranscript(5, 'docx')],
+  ['GET /students/5/transcripts/L1', () => downloadTranscriptForClass(5, 'L1', 'pdf')],
+  ['GET /students/5/transcripts/L1', () => downloadTranscriptForClass(5, 'L1', 'docx')],
   ['GET /annual-results?class=L2', () => fetchAnnualResults('L2'), BODY.data],
   ['GET /annual-results?class=L2', () => downloadDecisionLists('L2', 'pdf')],
   ['GET /annual-results?class=L2', () => downloadDecisionLists('L2', 'xlsx')],
@@ -32,16 +35,20 @@ testApiCalls([
   ['POST /annual-results/calculations {}', calculateAllAnnualResults],
 ])
 
+const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+
 it.each([
-  ['pdf', 'application/pdf'],
-  ['docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
-] as const)('asks the transcript as %s through the Accept header', async (format, mime) => {
+  ['the transcript as pdf', () => downloadTranscript(5, 'pdf'), 'application/pdf'],
+  ['the transcript as docx', () => downloadTranscript(5, 'docx'), DOCX],
+  ['a past level as pdf', () => downloadTranscriptForClass(5, 'L1', 'pdf'), 'application/pdf'],
+  ['a past level as docx', () => downloadTranscriptForClass(5, 'L1', 'docx'), DOCX],
+] as const)('asks %s through the Accept header', async (_, download, mime) => {
   let config: InternalAxiosRequestConfig | undefined
   mockApi((request) => {
     config = request
     return {}
   })
-  await downloadTranscript(5, format)
+  await download()
   expect(config?.headers.Accept).toBe(mime)
   expect(config?.responseType).toBe('blob')
 })
