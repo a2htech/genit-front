@@ -1,5 +1,5 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios'
-import { expect, it } from 'bun:test'
+import { expect, it, spyOn } from 'bun:test'
 import { apiClient } from './client'
 
 /** Une page Laravel unique : sert à la fois d'enveloppe `{ data }` et de réponse paginée. */
@@ -33,4 +33,12 @@ export function testApiCalls(rows: [request: string, call: () => Promise<unknown
       expect(requests).toEqual([request])
     })
   }
+}
+
+/** Bun n'a pas de DOM : le lien de téléchargement est simulé. */
+export function mockDownloadLink(): { href: string; download: string; click: () => void } {
+  const link = { href: '', download: '', click: () => {} }
+  Object.assign(globalThis, { document: { createElement: () => link } })
+  spyOn(URL, 'createObjectURL').mockReturnValue('blob:file')
+  return link
 }

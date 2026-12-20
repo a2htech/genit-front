@@ -1,5 +1,6 @@
 import { isAxiosError } from 'axios'
 import { apiClient } from '@/shared/api/client'
+import { downloadFile } from '@/shared/api/download'
 import type { Level } from '@/features/academic-year'
 import type { Student } from '@/features/student'
 import type { AnnualResult, AnnualResultsSummary, Transcript } from './transcript.types'
@@ -44,23 +45,6 @@ export async function fetchStudentsMissingAnnualResults(): Promise<Student[]> {
  *  en file et n'est pas fini au retour. */
 export async function calculateAllAnnualResults(): Promise<void> {
   await apiClient.post('/annual-results/calculations', {})
-}
-
-/** Le back nomme le fichier : `filename*` garde les accents, `filename` en est le repli ASCII. */
-function attachmentName(disposition: string): string | undefined {
-  const encoded = /filename\*=utf-8''([^;]+)/i.exec(disposition)?.[1]
-  return encoded ? decodeURIComponent(encoded) : /filename="([^"]+)"/.exec(disposition)?.[1]
-}
-
-/** Un fichier revient de la même URL que son JSON : seul le header `Accept` change. */
-async function downloadFile(url: string, accept: string, fallbackName: string, params?: Record<string, string>) {
-  const response = await apiClient.get(url, { headers: { Accept: accept }, params, responseType: 'blob' })
-  const objectUrl = URL.createObjectURL(response.data as Blob)
-  const link = document.createElement('a')
-  link.href = objectUrl
-  link.download = attachmentName(String(response.headers['content-disposition'] ?? '')) ?? fallbackName
-  link.click()
-  URL.revokeObjectURL(objectUrl)
 }
 
 const TRANSCRIPT_MIME = {

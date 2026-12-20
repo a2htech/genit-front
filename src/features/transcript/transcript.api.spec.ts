@@ -1,6 +1,6 @@
 import type { InternalAxiosRequestConfig } from 'axios'
-import { expect, it, spyOn } from 'bun:test'
-import { BODY, mockApi, testApiCalls } from '@/shared/api/testing'
+import { expect, it } from 'bun:test'
+import { BODY, mockApi, mockDownloadLink, testApiCalls } from '@/shared/api/testing'
 import {
   calculateAllAnnualResults,
   calculateAnnualResultsForClass,
@@ -15,10 +15,7 @@ import {
   fetchTranscriptForClass,
 } from './transcript.api'
 
-// Bun n'a pas de DOM : le lien de téléchargement est simulé.
-const link = { href: '', download: '', click: () => {} }
-Object.assign(globalThis, { document: { createElement: () => link } })
-spyOn(URL, 'createObjectURL').mockReturnValue('blob:file')
+const link = mockDownloadLink()
 
 testApiCalls([
   ['GET /students/5/transcript', () => fetchTranscript(5), BODY.data],
