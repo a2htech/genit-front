@@ -32,7 +32,7 @@ import {
   type StudentSort,
 } from '@/features/student'
 import { formatAverage, formatDate, isFailingScore } from '@/shared/utils/format'
-import { downloadTranscript, type TranscriptFileFormat } from './transcript.api'
+import { downloadTranscript, downloadTranscriptForClass, type TranscriptFileFormat } from './transcript.api'
 import { useInvalidateStudentTranscripts, useTranscriptQuery } from './transcript.queries'
 import {
   MENTION_LABEL_FR,
@@ -154,11 +154,14 @@ function openDeliberation(subject: TranscriptSubject) {
 }
 
 const exporting = ref<TranscriptFileFormat | null>(null)
+// Même choix de route que useTranscriptQuery : le fichier suit le niveau affiché.
 async function exportTranscript(format: TranscriptFileFormat) {
-  if (!studentId.value) return
+  if (!studentId.value || !levelView.value) return
   exporting.value = format
   try {
-    await downloadTranscript(studentId.value, format)
+    await (levelView.value === context.level
+      ? downloadTranscript(studentId.value, format)
+      : downloadTranscriptForClass(studentId.value, levelView.value, format))
   } finally {
     exporting.value = null
   }
