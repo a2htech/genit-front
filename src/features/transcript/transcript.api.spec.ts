@@ -4,6 +4,7 @@ import { BODY, mockApi, testApiCalls } from '@/shared/api/testing'
 import {
   calculateAllAnnualResults,
   calculateAnnualResultsForClass,
+  downloadDecisionLists,
   downloadTranscript,
   fetchAnnualResults,
   fetchAnnualResultsSummary,
@@ -23,6 +24,8 @@ testApiCalls([
   ['GET /students/5/transcript', () => downloadTranscript(5, 'pdf')],
   ['GET /students/5/transcript', () => downloadTranscript(5, 'docx')],
   ['GET /annual-results?class=L2', () => fetchAnnualResults('L2'), BODY.data],
+  ['GET /annual-results?class=L2', () => downloadDecisionLists('L2', 'pdf')],
+  ['GET /annual-results?class=L2', () => downloadDecisionLists('L2', 'xlsx')],
   ['POST /annual-results/calculations {"class":"L2"}', () => calculateAnnualResultsForClass('L2')],
   ['GET /annual-results/summary', fetchAnnualResultsSummary, BODY],
   ['GET /annual-results/missing', fetchStudentsMissingAnnualResults, BODY.data],
@@ -39,6 +42,20 @@ it.each([
     return {}
   })
   await downloadTranscript(5, format)
+  expect(config?.headers.Accept).toBe(mime)
+  expect(config?.responseType).toBe('blob')
+})
+
+it.each([
+  ['pdf', 'application/pdf'],
+  ['xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+] as const)('asks the decision lists as %s through the Accept header', async (format, mime) => {
+  let config: InternalAxiosRequestConfig | undefined
+  mockApi((request) => {
+    config = request
+    return {}
+  })
+  await downloadDecisionLists('L2', format)
   expect(config?.headers.Accept).toBe(mime)
   expect(config?.responseType).toBe('blob')
 })

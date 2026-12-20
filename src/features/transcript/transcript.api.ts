@@ -52,6 +52,17 @@ function attachmentName(disposition: string): string | undefined {
   return encoded ? decodeURIComponent(encoded) : /filename="([^"]+)"/.exec(disposition)?.[1]
 }
 
+/** Un fichier revient de la même URL que son JSON : seul le header `Accept` change. */
+async function downloadFile(url: string, accept: string, fallbackName: string, params?: Record<string, string>) {
+  const response = await apiClient.get(url, { headers: { Accept: accept }, params, responseType: 'blob' })
+  const objectUrl = URL.createObjectURL(response.data as Blob)
+  const link = document.createElement('a')
+  link.href = objectUrl
+  link.download = attachmentName(String(response.headers['content-disposition'] ?? '')) ?? fallbackName
+  link.click()
+  URL.revokeObjectURL(objectUrl)
+}
+
 const TRANSCRIPT_MIME = {
   pdf: 'application/pdf',
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -59,17 +70,22 @@ const TRANSCRIPT_MIME = {
 
 export type TranscriptFileFormat = keyof typeof TRANSCRIPT_MIME
 
-/** Même URL que le bulletin JSON : seul le header `Accept` fait revenir le PDF ou le Word. */
 export async function downloadTranscript(studentId: number, format: TranscriptFileFormat): Promise<void> {
-  const response = await apiClient.get(`/students/${studentId}/transcript`, {
-    headers: { Accept: TRANSCRIPT_MIME[format] },
-    responseType: 'blob',
-  })
-  const url = URL.createObjectURL(response.data as Blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download =
-    attachmentName(String(response.headers['content-disposition'] ?? '')) ?? `fiche-resultats-${studentId}.${format}`
-  link.click()
-  URL.revokeObjectURL(url)
+  await downloadFile(
+    `/students/${studentId}/transcript`,
+    TRANSCRIPT_MIME[format],
+    `fiche-resultats-${studentId}.${format}`,
+  )
+}
+
+const DECISION_LISTS_MIME = {
+  pdf: 'application/pdf',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+} as const
+
+export type DecisionListsFormat = keyof typeof DECISION_LISTS_MIME
+
+/** Les listes officielles d'un niveau (admis, cumulants…), une page ou une feuille par liste. */
+export async function downloadDecisionLists(level: Level, format: DecisionListsFormat): Promise<void> {
+  await downloadFile('/annual-results', DECISION_LISTS_MIME[format], `resultats-${level}.${format}`, { class: level })
 }

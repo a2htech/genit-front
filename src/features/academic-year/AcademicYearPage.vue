@@ -66,8 +66,8 @@ const SUMMARY_COLOR_CLASS: Record<SummaryKey, string> = {
   expired: 'bg-critical',
 }
 
-// « Exclu(e) » : même libellé que la page Résultats.
-const SUMMARY_LABELS: Record<SummaryKey, string> = { ...ACADEMIC_STATUS_LABELS, expired: 'Exclu(e)' }
+// Même mot que la liste de la page Résultats.
+const SUMMARY_LABELS: Record<SummaryKey, string> = { ...ACADEMIC_STATUS_LABELS, expired: 'Non autorisé(e)' }
 
 const summaryRows = computed(() =>
   LEVELS.map(({ value: level }) => {

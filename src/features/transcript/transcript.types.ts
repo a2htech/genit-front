@@ -120,6 +120,36 @@ export function isDecisionApplicable(status: AcademicStatusCode, level: Level): 
   return true
 }
 
+/** DecisionListEnum côté back : les listes officielles où paraissent les décisions d'une classe. */
+export type DecisionList = 'admitted' | 'cumulants' | 'repeaters' | 'not_reenrolled'
+
+export function decisionListOf(result: AnnualResult): DecisionList {
+  if (result.expired) return 'not_reenrolled'
+  if (result.status === 'C') return 'cumulants'
+  if (result.status === 'R') return 'repeaters'
+  return 'admitted'
+}
+
+/** Pas de cumul en fin de cycle, donc pas de liste des cumulants en L3 ni en M2. */
+export function decisionListsFor(level: Level): DecisionList[] {
+  const lists: DecisionList[] = ['admitted', 'cumulants', 'repeaters', 'not_reenrolled']
+  return lists.filter((list) => list !== 'cumulants' || isDecisionApplicable('C', level))
+}
+
+const DECISION_LIST_LABELS: Record<DecisionList, string> = {
+  admitted: 'Admis',
+  cumulants: 'Cumulants',
+  repeaters: 'Redoublants',
+  not_reenrolled: 'Non autorisés à se réinscrire',
+}
+
+const DIPLOMA_LABELS: Partial<Record<Level, string>> = { L3: 'Licence acquise', M2: 'Master acquis' }
+
+/** Mot pour mot DecisionListEnum::label() : la page dit ce que le fichier exporté imprime. */
+export function decisionListLabel(list: DecisionList, level: Level): string {
+  return (list === 'admitted' && DIPLOMA_LABELS[level]) || DECISION_LIST_LABELS[list]
+}
+
 /** Nombre de décisions par statut, pour une classe, sur l'année courante. Les exclus sont
  *  comptés dans `expired`, jamais dans R. */
 export type DecisionCounts = Record<AcademicStatusCode | 'expired', number>
