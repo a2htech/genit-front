@@ -15,7 +15,7 @@ import { useContextStore } from '@/features/academic-year'
 import { usePermissions } from '@/features/auth'
 import { studentFullName, useStudentsQuery } from '@/features/student'
 import { apiErrorMessage } from '@/shared/api/errors'
-import { downloadDecisionLists, type DecisionListsFormat } from './transcript.api'
+import { downloadDecisionLists, downloadTranscriptsArchive, type DecisionListsFormat } from './transcript.api'
 import { useAnnualResultsQuery, useCalculateAnnualResultsForClassMutation } from './transcript.queries'
 import { decisionListLabel, decisionListOf, decisionListsFor, type DecisionList } from './transcript.types'
 
@@ -39,13 +39,16 @@ async function recalculate() {
   }
 }
 
-const exporting = ref<DecisionListsFormat | null>(null)
+const exporting = ref<DecisionListsFormat | 'zip' | null>(null)
+const hasRegistered = computed(() => students.value?.some((s) => s.registered) ?? false)
 
-async function exportLists(format: DecisionListsFormat) {
+async function runExport(format: DecisionListsFormat | 'zip') {
   errorMessage.value = null
   exporting.value = format
   try {
-    await downloadDecisionLists(context.level!, format)
+    await (format === 'zip'
+      ? downloadTranscriptsArchive(context.level!)
+      : downloadDecisionLists(context.level!, format))
   } catch (e) {
     errorMessage.value = apiErrorMessage(e)
   } finally {
@@ -109,11 +112,19 @@ function openTranscript(studentId: number) {
     <div class="mb-5 flex flex-wrap items-center justify-between gap-4">
       <h1 class="font-heading text-2xl font-extrabold">Résultats — {{ context.level }}</h1>
       <div class="flex flex-wrap gap-3">
-        <Button variant="secondary" :disabled="!!exporting || !annualResults?.length" @click="exportLists('xlsx')">
+        <Button variant="secondary" :disabled="!!exporting || !annualResults?.length" @click="runExport('xlsx')">
           {{ exporting === 'xlsx' ? 'Export en cours…' : 'Exporter en Excel' }}
         </Button>
-        <Button variant="secondary" :disabled="!!exporting || !annualResults?.length" @click="exportLists('pdf')">
+        <Button variant="secondary" :disabled="!!exporting || !annualResults?.length" @click="runExport('pdf')">
           {{ exporting === 'pdf' ? 'Export en cours…' : 'Exporter en PDF' }}
+        </Button>
+        <Button
+          v-if="can('transcripts.view')"
+          variant="secondary"
+          :disabled="!!exporting || !hasRegistered"
+          @click="runExport('zip')"
+        >
+          {{ exporting === 'zip' ? 'Export en cours…' : 'Exporter les fiches (ZIP)' }}
         </Button>
         <Button
           v-if="can('results.calculate')"

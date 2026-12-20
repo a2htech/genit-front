@@ -2,7 +2,6 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router'
 import { CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, GavelIcon } from '@lucide/vue'
-import { Alert } from '@/design-system/ui/alert'
 import { Badge } from '@/design-system/ui/badge'
 import { Button } from '@/design-system/ui/button'
 import {
@@ -32,14 +31,8 @@ import {
   type Student,
   type StudentSort,
 } from '@/features/student'
-import { apiErrorMessage } from '@/shared/api/errors'
 import { formatAverage, formatDate, isFailingScore } from '@/shared/utils/format'
-import {
-  downloadTranscript,
-  downloadTranscriptForClass,
-  downloadTranscriptsArchive,
-  type TranscriptFileFormat,
-} from './transcript.api'
+import { downloadTranscript, downloadTranscriptForClass, type TranscriptFileFormat } from './transcript.api'
 import { useInvalidateStudentTranscripts, useTranscriptQuery } from './transcript.queries'
 import {
   MENTION_LABEL_FR,
@@ -173,33 +166,10 @@ async function exportTranscript(format: TranscriptFileFormat) {
     exporting.value = null
   }
 }
-
-const hasRegistered = computed(() => students.value?.some((s) => s.registered) ?? false)
-const exportingAll = ref(false)
-const exportAllError = ref<string | null>(null)
-
-async function exportAllTranscripts() {
-  exportAllError.value = null
-  exportingAll.value = true
-  try {
-    await downloadTranscriptsArchive(context.level!)
-  } catch (e) {
-    exportAllError.value = apiErrorMessage(e)
-  } finally {
-    exportingAll.value = false
-  }
-}
 </script>
 
 <template>
-  <div class="mb-5 flex flex-wrap items-center justify-between gap-4">
-    <h1 class="font-heading text-2xl font-extrabold">Fiche individuelle de résultats</h1>
-    <Button variant="secondary" :disabled="exportingAll || !hasRegistered" @click="exportAllTranscripts">
-      {{ exportingAll ? 'Export en cours…' : `Exporter toutes les fiches ${context.level} (ZIP)` }}
-    </Button>
-  </div>
-
-  <Alert v-if="exportAllError" variant="destructive" class="mb-4">{{ exportAllError }}</Alert>
+  <h1 class="mb-5 font-heading text-2xl font-extrabold">Fiche individuelle de résultats</h1>
 
   <div class="mb-6.5 flex flex-wrap items-center gap-3">
     <Combobox
