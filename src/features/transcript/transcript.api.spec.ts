@@ -7,6 +7,7 @@ import {
   downloadDecisionLists,
   downloadTranscript,
   downloadTranscriptForClass,
+  downloadTranscriptsArchive,
   fetchAnnualResults,
   fetchAnnualResultsSummary,
   fetchStudentsMissingAnnualResults,
@@ -26,6 +27,7 @@ testApiCalls([
   ['GET /students/5/transcript', () => downloadTranscript(5, 'docx')],
   ['GET /students/5/transcripts/L1', () => downloadTranscriptForClass(5, 'L1', 'pdf')],
   ['GET /students/5/transcripts/L1', () => downloadTranscriptForClass(5, 'L1', 'docx')],
+  ['GET /transcripts?class=L2', () => downloadTranscriptsArchive('L2')],
   ['GET /annual-results?class=L2', () => fetchAnnualResults('L2'), BODY.data],
   ['GET /annual-results?class=L2', () => downloadDecisionLists('L2', 'pdf')],
   ['GET /annual-results?class=L2', () => downloadDecisionLists('L2', 'xlsx')],
@@ -42,6 +44,7 @@ it.each([
   ['the transcript as docx', () => downloadTranscript(5, 'docx'), DOCX],
   ['a past level as pdf', () => downloadTranscriptForClass(5, 'L1', 'pdf'), 'application/pdf'],
   ['a past level as docx', () => downloadTranscriptForClass(5, 'L1', 'docx'), DOCX],
+  ['every transcript of a level as zip', () => downloadTranscriptsArchive('L2'), 'application/zip'],
 ] as const)('asks %s through the Accept header', async (_, download, mime) => {
   let config: InternalAxiosRequestConfig | undefined
   mockApi((request) => {

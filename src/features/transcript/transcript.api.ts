@@ -90,6 +90,11 @@ export async function downloadTranscriptForClass(
   )
 }
 
+/** Fiches PDF et Word des inscrits du niveau, année en cours. Un niveau entier peut prendre ~30 s. */
+export async function downloadTranscriptsArchive(level: Level): Promise<void> {
+  await downloadFile('/transcripts', 'application/zip', `fiches-${level}.zip`, { class: level })
+}
+
 const DECISION_LISTS_MIME = {
   pdf: 'application/pdf',
   xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
