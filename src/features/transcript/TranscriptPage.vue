@@ -32,7 +32,7 @@ import {
   type StudentSort,
 } from '@/features/student'
 import { formatAverage, formatDate, isFailingScore } from '@/shared/utils/format'
-import { downloadTranscriptPdf } from './transcript.api'
+import { downloadTranscript, type TranscriptFileFormat } from './transcript.api'
 import { useInvalidateStudentTranscripts, useTranscriptQuery } from './transcript.queries'
 import {
   MENTION_LABEL_FR,
@@ -153,14 +153,14 @@ function openDeliberation(subject: TranscriptSubject) {
   deliberationOpen.value = true
 }
 
-const exporting = ref(false)
-async function exportPdf() {
+const exporting = ref<TranscriptFileFormat | null>(null)
+async function exportTranscript(format: TranscriptFileFormat) {
   if (!studentId.value) return
-  exporting.value = true
+  exporting.value = format
   try {
-    await downloadTranscriptPdf(studentId.value)
+    await downloadTranscript(studentId.value, format)
   } finally {
-    exporting.value = false
+    exporting.value = null
   }
 }
 </script>
@@ -516,9 +516,12 @@ async function exportPdf() {
       <p class="mx-auto mt-10 max-w-56 text-center text-sm">Le Doyen de la {{ transcript.institution.faculty }}</p>
     </div>
 
-    <footer class="flex justify-end border-t-2 border-border p-6">
-      <Button variant="secondary" :disabled="exporting" @click="exportPdf">
-        {{ exporting ? 'Export en cours…' : 'Exporter en PDF' }}
+    <footer class="flex justify-end gap-3 border-t-2 border-border p-6">
+      <Button variant="secondary" :disabled="!!exporting" @click="exportTranscript('docx')">
+        {{ exporting === 'docx' ? 'Export en cours…' : 'Exporter en Word' }}
+      </Button>
+      <Button variant="secondary" :disabled="!!exporting" @click="exportTranscript('pdf')">
+        {{ exporting === 'pdf' ? 'Export en cours…' : 'Exporter en PDF' }}
       </Button>
     </footer>
   </article>

@@ -52,17 +52,24 @@ function attachmentName(disposition: string): string | undefined {
   return encoded ? decodeURIComponent(encoded) : /filename="([^"]+)"/.exec(disposition)?.[1]
 }
 
-/** Même URL que le bulletin JSON : seul le header `Accept` fait revenir le PDF. */
-export async function downloadTranscriptPdf(studentId: number): Promise<void> {
+const TRANSCRIPT_MIME = {
+  pdf: 'application/pdf',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+} as const
+
+export type TranscriptFileFormat = keyof typeof TRANSCRIPT_MIME
+
+/** Même URL que le bulletin JSON : seul le header `Accept` fait revenir le PDF ou le Word. */
+export async function downloadTranscript(studentId: number, format: TranscriptFileFormat): Promise<void> {
   const response = await apiClient.get(`/students/${studentId}/transcript`, {
-    headers: { Accept: 'application/pdf' },
+    headers: { Accept: TRANSCRIPT_MIME[format] },
     responseType: 'blob',
   })
   const url = URL.createObjectURL(response.data as Blob)
   const link = document.createElement('a')
   link.href = url
   link.download =
-    attachmentName(String(response.headers['content-disposition'] ?? '')) ?? `fiche-resultats-${studentId}.pdf`
+    attachmentName(String(response.headers['content-disposition'] ?? '')) ?? `fiche-resultats-${studentId}.${format}`
   link.click()
   URL.revokeObjectURL(url)
 }
