@@ -1,10 +1,16 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch, watchEffect } from 'vue'
-import { Trash2Icon, XIcon } from '@lucide/vue'
+import { ChevronDownIcon, Trash2Icon, XIcon } from '@lucide/vue'
 import { Alert } from '@/design-system/ui/alert'
 import { Badge } from '@/design-system/ui/badge'
 import { Button } from '@/design-system/ui/button'
 import { ConfirmDialog } from '@/design-system/ui/confirm-dialog'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/design-system/ui/dropdown-menu'
 import { Empty, EmptyDescription, EmptyTitle } from '@/design-system/ui/empty'
 import { Input } from '@/design-system/ui/input'
 import { Skeleton, TableRowsSkeleton } from '@/design-system/ui/skeleton'
@@ -18,6 +24,7 @@ import { registerUnsavedGuard } from '@/shared/lib/unsaved-changes'
 import { formatScore, isFailingScore } from '@/shared/utils/format'
 import RetakeStudentCombobox from './RetakeStudentCombobox.vue'
 import ScoreEntryFilters from './ScoreEntryFilters.vue'
+import { downloadScoreSheet } from './score.api'
 import { useDeleteScoreMutation, useEligibleStudentsQuery, useSaveScoresMutation } from './score.queries'
 import { isDeliberated, type ExamSession } from './score.types'
 
@@ -177,13 +184,52 @@ async function confirmDelete() {
   deleteTarget.value = null
 }
 
+const exporting = ref(false)
+
+/** Sans matière, tout le niveau. Seules les notes enregistrées partent dans le fichier. */
+async function exportScores(subjectId?: number) {
+  errorMessage.value = null
+  exporting.value = true
+  try {
+    await downloadScoreSheet(context.level!, subjectId)
+  } catch (e) {
+    errorMessage.value = apiErrorMessage(e)
+  } finally {
+    exporting.value = false
+  }
+}
+
 const onDarkButtonClass =
   'border-background shadow-[4px_4px_0_0_var(--background)] hover:shadow-[2px_2px_0_0_var(--background)]'
 </script>
 
 <template>
   <div>
-    <h1 class="mb-5 font-heading text-2xl font-extrabold">Saisie des notes — {{ context.level }}</h1>
+    <div class="mb-5 flex flex-wrap items-center justify-between gap-4">
+      <h1 class="font-heading text-2xl font-extrabold">Saisie des notes — {{ context.level }}</h1>
+      <DropdownMenu v-if="can('scores.view-all')">
+        <DropdownMenuTrigger as-child>
+          <Button variant="secondary" :disabled="exporting">
+            {{ exporting ? 'Export en cours…' : 'Exporter les notes (Excel)' }}
+            <ChevronDownIcon class="size-4" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" class="w-72">
+          <DropdownMenuItem :disabled="!currentSubject" @select="exportScores(currentSubject?.id)">
+            <span class="flex flex-col">
+              <span class="font-bold">Cette matière</span>
+              <span class="text-xs text-muted-foreground">{{ currentSubject?.name ?? 'Aucune matière choisie' }}</span>
+            </span>
+          </DropdownMenuItem>
+          <DropdownMenuItem @select="exportScores()">
+            <span class="flex flex-col">
+              <span class="font-bold">Tout le niveau</span>
+              <span class="text-xs text-muted-foreground">Toutes les matières de {{ context.level }}</span>
+            </span>
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
 
     <ScoreEntryFilters
       v-model:subject-id="subjectId"
