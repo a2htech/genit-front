@@ -8,13 +8,15 @@ import { Button } from '@/design-system/ui/button'
 import { Card } from '@/design-system/ui/card'
 import { Empty, EmptyDescription, EmptyTitle } from '@/design-system/ui/empty'
 import { Input } from '@/design-system/ui/input'
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/design-system/ui/select'
 import { Skeleton, StatCardSkeleton, TableRowsSkeleton } from '@/design-system/ui/skeleton'
 import { Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow } from '@/design-system/ui/table'
 import { ToggleGroup, ToggleGroupItem } from '@/design-system/ui/toggle-group'
-import { useContextStore } from '@/features/academic-year'
+import { useContextStore, useCurrentAcademicYearQuery } from '@/features/academic-year'
 import { usePermissions } from '@/features/auth'
 import { studentFullName, useStudentsQuery } from '@/features/student'
 import { apiErrorMessage } from '@/shared/api/errors'
+import { formatAcademicYear } from '@/shared/utils/format'
 import { downloadDecisionLists, downloadTranscriptsArchive, type DecisionListsFormat } from './transcript.api'
 import { useAnnualResultsQuery, useCalculateAnnualResultsForClassMutation } from './transcript.queries'
 import { decisionListLabel, decisionListOf, decisionListsFor, type DecisionList } from './transcript.types'
@@ -24,7 +26,19 @@ const context = useContextStore()
 const { can } = usePermissions()
 const errorMessage = ref<string | null>(null)
 
-const { data: annualResults, isPending: resultsPending } = useAnnualResultsQuery()
+// Aucun endpoint ne liste les années : on propose de l'année en cours jusqu'à la plus ancienne en base.
+const FIRST_CLASS_YEAR = 2017
+const { data: currentYear } = useCurrentAcademicYearQuery()
+const yearOptions = computed(() => {
+  const latest = currentYear.value?.year ?? FIRST_CLASS_YEAR
+  return Array.from({ length: latest - FIRST_CLASS_YEAR + 1 }, (_, i) => latest - i)
+})
+const selectedYear = ref<number | null>(null)
+const pastYear = computed(() =>
+  selectedYear.value !== null && selectedYear.value !== currentYear.value?.year ? selectedYear.value : undefined,
+)
+
+const { data: annualResults, isPending: resultsPending, error: resultsError } = useAnnualResultsQuery(pastYear)
 const { data: students, isPending: studentsPending } = useStudentsQuery()
 const isPending = computed(() => resultsPending.value || studentsPending.value)
 
@@ -40,15 +54,17 @@ async function recalculate() {
 }
 
 const exporting = ref<DecisionListsFormat | 'zip' | null>(null)
-const hasRegistered = computed(() => students.value?.some((s) => s.registered) ?? false)
+const hasTranscripts = computed(() =>
+  pastYear.value ? !!annualResults.value?.length : (students.value?.some((s) => s.registered) ?? false),
+)
 
 async function runExport(format: DecisionListsFormat | 'zip') {
   errorMessage.value = null
   exporting.value = format
   try {
     await (format === 'zip'
-      ? downloadTranscriptsArchive(context.level!)
-      : downloadDecisionLists(context.level!, format))
+      ? downloadTranscriptsArchive(context.level!, pastYear.value)
+      : downloadDecisionLists(context.level!, format, pastYear.value))
   } catch (e) {
     errorMessage.value = apiErrorMessage(e)
   } finally {
@@ -110,7 +126,22 @@ function openTranscript(studentId: number) {
 <template>
   <div>
     <div class="mb-5 flex flex-wrap items-center justify-between gap-4">
-      <h1 class="font-heading text-2xl font-extrabold">Résultats — {{ context.level }}</h1>
+      <div class="flex flex-wrap items-center gap-3">
+        <h1 class="font-heading text-2xl font-extrabold">Résultats — {{ context.level }}</h1>
+        <Select
+          :model-value="String(selectedYear ?? currentYear?.year ?? '')"
+          @update:model-value="selectedYear = Number($event)"
+        >
+          <SelectTrigger class="w-36" aria-label="Année universitaire"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectGroup>
+              <SelectItem v-for="year in yearOptions" :key="year" :value="String(year)">
+                {{ formatAcademicYear(year) }}
+              </SelectItem>
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+      </div>
       <div class="flex flex-wrap gap-3">
         <Button variant="secondary" :disabled="!!exporting || !annualResults?.length" @click="runExport('xlsx')">
           {{ exporting === 'xlsx' ? 'Export en cours…' : 'Exporter en Excel' }}
@@ -121,13 +152,13 @@ function openTranscript(studentId: number) {
         <Button
           v-if="can('transcripts.view')"
           variant="secondary"
-          :disabled="!!exporting || !hasRegistered"
+          :disabled="!!exporting || !hasTranscripts"
           @click="runExport('zip')"
         >
           {{ exporting === 'zip' ? 'Export en cours…' : 'Exporter les fiches (ZIP)' }}
         </Button>
         <Button
-          v-if="can('results.calculate')"
+          v-if="can('results.calculate') && !pastYear"
           variant="secondary"
           :disabled="calculateMutation.isPending.value"
           @click="recalculate"
@@ -138,6 +169,7 @@ function openTranscript(studentId: number) {
     </div>
 
     <Alert v-if="errorMessage" variant="destructive" class="mb-4">{{ errorMessage }}</Alert>
+    <Alert v-else-if="resultsError" variant="destructive" class="mb-4">{{ apiErrorMessage(resultsError) }}</Alert>
 
     <template v-if="isPending">
       <div class="mb-5.5 grid grid-cols-2 gap-4" :class="statsGridClass">
@@ -162,8 +194,13 @@ function openTranscript(studentId: number) {
       </Table>
     </template>
 
-    <template v-else>
-      <Empty v-if="(annualResults ?? []).length === 0">
+    <template v-else-if="!resultsError">
+      <Empty v-if="pastYear && (annualResults ?? []).length === 0">
+        <EmptyTitle>Aucune décision en {{ formatAcademicYear(pastYear) }}</EmptyTitle>
+        <EmptyDescription>Aucun étudiant n'a eu de décision à ce niveau cette année-là.</EmptyDescription>
+      </Empty>
+
+      <Empty v-else-if="(annualResults ?? []).length === 0">
         <EmptyTitle>Aucun résultat calculé</EmptyTitle>
         <EmptyDescription v-if="can('results.calculate')">
           Cliquez sur « Recalculer les résultats » pour générer les décisions annuelles de cette classe.

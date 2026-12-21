@@ -21,8 +21,16 @@ export async function fetchTranscriptForClass(studentId: number, level: Level): 
   }
 }
 
-export async function fetchAnnualResults(level: Level): Promise<AnnualResult[]> {
-  const { data } = await apiClient.get<{ data: AnnualResult[] }>('/annual-results', { params: { class: level } })
+/** `pastYear` absent = année en cours. Le back ne veut `class_year` que pour une année passée. */
+function classParams(level: Level, pastYear?: number): Record<string, string> {
+  return pastYear ? { class: level, class_year: String(pastYear) } : { class: level }
+}
+
+/** Sur une année passée, `failed_subjects` est la dette d'aujourd'hui, pas celle de l'année lue. */
+export async function fetchAnnualResults(level: Level, pastYear?: number): Promise<AnnualResult[]> {
+  const { data } = await apiClient.get<{ data: AnnualResult[] }>('/annual-results', {
+    params: classParams(level, pastYear),
+  })
   return data.data
 }
 
@@ -74,9 +82,9 @@ export async function downloadTranscriptForClass(
   )
 }
 
-/** Fiches PDF et Word des inscrits du niveau, année en cours. Un niveau entier peut prendre ~30 s. */
-export async function downloadTranscriptsArchive(level: Level): Promise<void> {
-  await downloadFile('/transcripts', 'application/zip', `fiches-${level}.zip`, { class: level })
+/** Fiches PDF et Word du niveau. Un niveau entier peut prendre ~30 s. */
+export async function downloadTranscriptsArchive(level: Level, pastYear?: number): Promise<void> {
+  await downloadFile('/transcripts', 'application/zip', `fiches-${level}.zip`, classParams(level, pastYear))
 }
 
 const DECISION_LISTS_MIME = {
@@ -87,6 +95,15 @@ const DECISION_LISTS_MIME = {
 export type DecisionListsFormat = keyof typeof DECISION_LISTS_MIME
 
 /** Les listes officielles d'un niveau (admis, cumulants…), une page ou une feuille par liste. */
-export async function downloadDecisionLists(level: Level, format: DecisionListsFormat): Promise<void> {
-  await downloadFile('/annual-results', DECISION_LISTS_MIME[format], `resultats-${level}.${format}`, { class: level })
+export async function downloadDecisionLists(
+  level: Level,
+  format: DecisionListsFormat,
+  pastYear?: number,
+): Promise<void> {
+  await downloadFile(
+    '/annual-results',
+    DECISION_LISTS_MIME[format],
+    `resultats-${level}.${format}`,
+    classParams(level, pastYear),
+  )
 }

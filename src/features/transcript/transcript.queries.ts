@@ -1,6 +1,7 @@
 import { type Ref, computed } from 'vue'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { promiseTimeout } from '@vueuse/core'
+import { isAxiosError } from 'axios'
 import { useContextStore, type Level } from '@/features/academic-year'
 import {
   calculateAllAnnualResults,
@@ -35,19 +36,21 @@ export function useInvalidateStudentTranscripts(studentId: Ref<number | null>) {
   return () => queryClient.invalidateQueries({ queryKey: transcriptKey(studentId.value) })
 }
 
-function annualResultsKey(level: string | null) {
-  return ['annual-results', level] as const
+function annualResultsKey(level: string | null, pastYear?: number) {
+  return ['annual-results', level, pastYear ?? 'current'] as const
 }
 
 const annualResultsSummaryKey = ['annual-results', 'summary'] as const
 
-export function useAnnualResultsQuery() {
+/** Une année inconnue répond 422 : inutile de réessayer. */
+export function useAnnualResultsQuery(pastYear: Ref<number | undefined>) {
   const context = useContextStore()
   const level = computed(() => context.level)
   return useQuery({
-    queryKey: computed(() => annualResultsKey(level.value)),
-    queryFn: () => fetchAnnualResults(level.value!),
+    queryKey: computed(() => annualResultsKey(level.value, pastYear.value)),
+    queryFn: () => fetchAnnualResults(level.value!, pastYear.value),
     enabled: computed(() => level.value !== null),
+    retry: (count, error) => !(isAxiosError(error) && error.response?.status === 422) && count < 1,
   })
 }
 
