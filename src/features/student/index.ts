@@ -5,6 +5,7 @@ export {
   ACADEMIC_STATUS_LABELS,
   ACADEMIC_STATUS_VARIANTS,
   DEFAULT_STUDENT_SORT,
+  STUDENT_STATE_LABELS,
   isStudentSortKey,
   studentFullName,
 } from './student.types'

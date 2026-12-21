@@ -17,22 +17,31 @@ import {
 } from '@/design-system/ui/combobox'
 import { Empty, EmptyDescription, EmptyTitle } from '@/design-system/ui/empty'
 import { Skeleton } from '@/design-system/ui/skeleton'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/design-system/ui/table'
 import { ToggleGroup, ToggleGroupItem } from '@/design-system/ui/toggle-group'
 import { LEVELS, useContextStore, type Level } from '@/features/academic-year'
 import { usePermissions } from '@/features/auth'
 import { DeliberateScoreDialog, isDeliberated, type DeliberationTarget } from '@/features/score'
 import {
   DEFAULT_STUDENT_SORT,
+  STUDENT_STATE_LABELS,
   isStudentSortKey,
   studentFullName,
   useFilteredStudents,
   type Student,
   type StudentSort,
 } from '@/features/student'
-import { formatAverage, formatDate, formatScore, isFailingScore } from '@/shared/utils/format'
-import { downloadTranscriptPdf } from './transcript.api'
+import { formatAverage, formatDate, isFailingScore } from '@/shared/utils/format'
+import { downloadTranscript, downloadTranscriptForClass, type TranscriptFileFormat } from './transcript.api'
 import { useInvalidateStudentTranscripts, useTranscriptQuery } from './transcript.queries'
-import { MENTION_LABEL_FR, STATUS_LABEL_FR, type AcademicStatusLabel, type TranscriptSubject } from './transcript.types'
+import {
+  MENTION_LABEL_FR,
+  STATUS_LABEL_FR,
+  type AcademicStatusLabel,
+  type Mention,
+  type TranscriptScore,
+  type TranscriptSubject,
+} from './transcript.types'
 
 const route = useRoute()
 const router = useRouter()
@@ -74,16 +83,62 @@ watch(studentId, () => {
   levelView.value = context.level
 })
 
+const levelIndex = computed(() => LEVELS.findIndex((n) => n.value === context.level))
+const levelOptions = computed(() => LEVELS.slice(0, levelIndex.value + 1))
+const showLevelSwitcher = computed(() => levelOptions.value.length > 1)
+
 const { data: transcript, isPending } = useTranscriptQuery(studentId, levelView)
 
-// Règle métier : seul le rattrapage se délibère.
-const SCORE_COLUMNS = [
-  { key: 'regularSession', prefix: 'N', deliberable: false },
-  { key: 'retakeSession', prefix: 'R', deliberable: true },
+// La situation (P/C/R) de la liste ne vaut que pour l'année en cours.
+const studentState = computed(() => (levelView.value === context.level ? currentStudent.value?.state : undefined))
+
+// Mot pour mot le PDF (vue pdf.transcript du back), comme l'ancienne fiche.
+const CIVILITY: Record<string, string> = { M: 'Monsieur :', F: 'Mademoiselle :' }
+
+const SESSIONS = [
+  { key: 'regularSession', label: 'Session normale' },
+  { key: 'retakeSession', label: 'Session rattrapage' },
 ] as const
 
-function scoreCells(subject: TranscriptSubject) {
-  return SCORE_COLUMNS.map((column) => ({ ...column, ...subject[column.key] }))
+// « Diplômé(e) » ne se coche qu'au dernier niveau, comme sur le PDF.
+const statusChoices = computed<AcademicStatusLabel[]>(() =>
+  transcript.value?.student.class === 'M2'
+    ? ['PASSED', 'CONDITIONAL', 'FAILED', 'COMPLETED']
+    : ['PASSED', 'CONDITIONAL', 'FAILED'],
+)
+
+const statusClass: Record<AcademicStatusLabel, string> = {
+  PASSED: 'bg-success text-success-foreground',
+  CONDITIONAL: 'bg-warning text-warning-foreground',
+  FAILED: 'bg-destructive text-destructive-foreground',
+  COMPLETED: 'bg-accent text-accent-foreground',
+}
+
+function mentionVariant(mention: Mention) {
+  return mention === 'NV' ? 'destructive' : 'success'
+}
+
+function formatNote(note: TranscriptScore) {
+  if (note.absent) return 'ABS'
+  return note.score === null ? '' : note.score.toFixed(2)
+}
+
+function isFailingNote(note: TranscriptScore) {
+  return note.absent || isFailingScore(note.score)
+}
+
+function wasRetaken(subject: TranscriptSubject) {
+  return subject.retakeSession.absent || subject.retakeSession.score !== null
+}
+
+/** Sans rattrapage passé, la colonne rattrapage reporte la note de la normale. */
+function retakeColumnNote(subject: TranscriptSubject) {
+  return wasRetaken(subject) ? subject.retakeSession : subject.regularSession
+}
+
+// Règle métier : seul le rattrapage se délibère.
+function canDeliberateSubject(subject: TranscriptSubject) {
+  return canDeliberate.value && (isFailingScore(subject.retakeSession.score) || isDeliberated(subject.retakeSession))
 }
 
 const deliberationOpen = ref(false)
@@ -98,30 +153,17 @@ function openDeliberation(subject: TranscriptSubject) {
   deliberationOpen.value = true
 }
 
-const levelIndex = computed(() => LEVELS.findIndex((n) => n.value === context.level))
-const levelOptions = computed(() => LEVELS.slice(0, levelIndex.value + 1))
-const showLevelSwitcher = computed(() => levelOptions.value.length > 1)
-
-function averageBadgeTone(average: number | null) {
-  if (average === null) return 'outline'
-  return average < 10 ? 'destructive' : 'success'
-}
-
-const resultBandClass: Record<AcademicStatusLabel, string> = {
-  PASSED: 'bg-success text-success-foreground',
-  CONDITIONAL: 'bg-warning text-warning-foreground',
-  FAILED: 'bg-destructive text-destructive-foreground',
-  COMPLETED: 'bg-accent text-accent-foreground',
-}
-
-const exporting = ref(false)
-async function exportPdf() {
-  if (!studentId.value) return
-  exporting.value = true
+const exporting = ref<TranscriptFileFormat | null>(null)
+// Même choix de route que useTranscriptQuery : le fichier suit le niveau affiché.
+async function exportTranscript(format: TranscriptFileFormat) {
+  if (!studentId.value || !levelView.value) return
+  exporting.value = format
   try {
-    await downloadTranscriptPdf(studentId.value)
+    await (levelView.value === context.level
+      ? downloadTranscript(studentId.value, format)
+      : downloadTranscriptForClass(studentId.value, levelView.value, format))
   } finally {
-    exporting.value = false
+    exporting.value = null
   }
 }
 </script>
@@ -129,7 +171,7 @@ async function exportPdf() {
 <template>
   <h1 class="mb-5 font-heading text-2xl font-extrabold">Fiche individuelle de résultats</h1>
 
-  <div class="mb-6.5 flex flex-wrap items-center justify-between gap-3">
+  <div class="mb-6.5 flex flex-wrap items-center gap-3">
     <Combobox
       :model-value="currentStudent"
       by="id"
@@ -155,7 +197,19 @@ async function exportPdf() {
       </ComboboxList>
     </Combobox>
 
-    <nav v-if="position >= 0" aria-label="Navigation entre étudiants" class="flex items-center gap-2">
+    <ToggleGroup
+      v-if="studentId && showLevelSwitcher"
+      :model-value="levelView ?? undefined"
+      type="single"
+      variant="segmented"
+      size="sm"
+      aria-label="Niveau de la fiche"
+      @update:model-value="(v) => v && (levelView = v as Level)"
+    >
+      <ToggleGroupItem v-for="n in levelOptions" :key="n.value" :value="n.value">{{ n.value }}</ToggleGroupItem>
+    </ToggleGroup>
+
+    <nav v-if="position >= 0" aria-label="Navigation entre étudiants" class="ml-auto flex items-center gap-2">
       <Button
         variant="outline"
         emphasis="compact"
@@ -188,151 +242,292 @@ async function exportPdf() {
 
   <Empty v-if="!studentId">
     <EmptyTitle>Aucun étudiant sélectionné</EmptyTitle>
-    <EmptyDescription>Choisissez un étudiant ci-dessus pour afficher son bulletin.</EmptyDescription>
+    <EmptyDescription>Choisissez un étudiant ci-dessus pour afficher sa fiche.</EmptyDescription>
   </Empty>
 
-  <div v-else-if="isPending" class="border-2 border-border bg-card p-6 shadow-brutal-lg">
-    <Skeleton class="mx-auto h-4 w-56" />
-    <Skeleton class="mx-auto mt-2 h-5 w-72" />
-    <div class="mt-6 flex items-center gap-5">
-      <Skeleton class="size-18 shrink-0" />
-      <div class="flex-1">
-        <Skeleton class="h-6 w-48" />
-        <Skeleton class="mt-2 h-4 w-56" />
-      </div>
+  <div v-else-if="isPending" class="border-2 border-border bg-card shadow-brutal-lg">
+    <div class="flex items-center justify-between gap-6 border-b-2 border-border px-6 py-5">
+      <Skeleton class="h-8 w-64" />
+      <Skeleton class="size-14" />
+      <Skeleton class="h-8 w-64" />
     </div>
-    <div class="mt-6 flex flex-col gap-3">
-      <Skeleton class="h-16 w-full" />
-      <Skeleton class="h-16 w-full" />
-      <Skeleton class="h-16 w-full" />
+    <Skeleton class="h-12 w-full" />
+    <div class="flex flex-col items-center gap-2 border-y-2 border-border px-6 py-5">
+      <Skeleton class="h-6 w-80" />
+      <Skeleton class="h-4 w-64" />
+      <Skeleton class="h-4 w-48" />
+    </div>
+    <div class="flex flex-col gap-3 p-6">
+      <Skeleton class="mx-auto h-6 w-40" />
+      <Skeleton class="h-80 w-full" />
     </div>
   </div>
 
   <Empty v-else-if="!transcript">
     <EmptyTitle>Pas assez de notes à ce niveau</EmptyTitle>
-    <EmptyDescription>Ce niveau ne compte pas encore assez de notes saisies pour générer un bulletin.</EmptyDescription>
+    <EmptyDescription>Ce niveau ne compte pas encore assez de notes saisies pour générer une fiche.</EmptyDescription>
   </Empty>
 
-  <div v-else class="border-2 border-border bg-card shadow-brutal-lg">
-    <div class="border-b-2 border-border px-6 py-4.5 text-center">
-      <div class="text-[11px] font-bold tracking-wide text-muted-foreground uppercase">
-        Université — Mention Informatique
-      </div>
-      <div class="mt-1 font-heading text-base font-extrabold">
-        Fiche individuelle de résultats — {{ transcript.student.class }}
-      </div>
-    </div>
-
-    <div class="flex flex-wrap items-center gap-5 border-b-2 border-border p-6">
-      <div
-        class="flex size-18 shrink-0 items-center justify-center border-2 border-border bg-muted font-heading text-2xl font-extrabold"
-      >
-        {{ transcript.student.firstName[0] }}{{ transcript.student.lastName?.[0] ?? '' }}
-      </div>
+  <article v-else class="border-2 border-border bg-card shadow-brutal-lg">
+    <header
+      class="grid grid-cols-[1fr_auto_1fr] items-center gap-6 border-b-2 border-border px-6 py-5 text-xs leading-relaxed font-bold uppercase"
+    >
       <div>
-        <div class="font-heading text-[22px] font-extrabold">
-          {{ transcript.student.firstName }} {{ transcript.student.lastName }}
-        </div>
-        <div class="mt-0.5 text-[13px] font-semibold text-muted-foreground">
-          #{{ transcript.student.id }} · Né(e) le {{ formatDate(transcript.student.birthday) }}
-        </div>
+        {{ transcript.institution.name }}<br />
+        {{ transcript.institution.domain }}
       </div>
-      <ToggleGroup
-        v-if="showLevelSwitcher"
-        :model-value="levelView ?? undefined"
-        type="single"
-        class="ml-auto"
-        @update:model-value="(v) => v && (levelView = v as Level)"
-      >
-        <ToggleGroupItem v-for="n in levelOptions" :key="n.value" :value="n.value" size="sm">
-          {{ n.value }}
-        </ToggleGroupItem>
-      </ToggleGroup>
-    </div>
+      <div class="font-heading text-5xl font-extrabold">{{ transcript.student.class }}</div>
+    </header>
 
-    <div v-for="sem in transcript.semesters" :key="sem.number" class="border-b-2 border-border p-6">
-      <div class="mb-3.5 font-heading text-base font-extrabold">Semestre {{ sem.number }}</div>
+    <h2
+      class="border-b-2 border-border bg-primary py-3 text-center font-heading text-xl font-extrabold tracking-wide text-primary-foreground uppercase"
+    >
+      Fiche individuelle de résultats
+    </h2>
 
-      <div v-for="ue in sem.teachingUnits" :key="ue.code" class="mb-3.5 border-2 border-border">
-        <div class="flex flex-wrap items-center gap-2.5 border-b-2 border-border bg-muted px-3.5 py-2.5">
-          <div class="min-w-45 flex-1 font-heading text-[13px] font-extrabold">{{ ue.code }} — {{ ue.name }}</div>
-          <span class="text-[11px] font-bold text-muted-foreground">{{ ue.credits }} crédits</span>
-          <Badge :variant="averageBadgeTone(ue.regularSession.unitAverage)">
-            N: {{ formatAverage(ue.regularSession.unitAverage) }} · {{ MENTION_LABEL_FR[ue.regularSession.mention] }} ·
-            {{ ue.regularSession.creditsEarned }} cr.
-          </Badge>
-          <Badge :variant="averageBadgeTone(ue.retakeSession.unitAverage)">
-            R: {{ formatAverage(ue.retakeSession.unitAverage) }} · {{ MENTION_LABEL_FR[ue.retakeSession.mention] }} ·
-            {{ ue.retakeSession.creditsEarned }} cr.
-          </Badge>
-        </div>
-        <table class="w-full border-collapse">
-          <tbody>
-            <tr v-for="subj in ue.subjects" :key="subj.id" class="border-b border-border/30 last:border-b-0">
-              <td class="px-3.5 py-2 text-[13px]">{{ subj.name }}</td>
-              <td class="px-3.5 py-2 text-xs text-muted-foreground">coef. {{ subj.coefficient }}</td>
-              <td
-                v-for="cell in scoreCells(subj)"
-                :key="cell.key"
-                class="w-25 px-3.5 py-2 text-[13px] font-bold whitespace-nowrap"
+    <section class="border-b-2 border-border px-6 py-5 text-center">
+      <p class="font-heading text-xl font-extrabold">
+        {{ CIVILITY[transcript.student.sex ?? ''] }}
+        <span class="uppercase">{{ transcript.student.lastName }}</span>
+        {{ transcript.student.firstName }}
+      </p>
+      <p class="mt-1 text-sm">
+        Né(e) le : {{ transcript.student.birthday ? formatDate(transcript.student.birthday) : '—' }}
+        <template v-if="transcript.student.birthplace">à {{ transcript.student.birthplace }}</template>
+      </p>
+      <p class="mt-1 text-sm">
+        NINE : <span class="font-bold">{{ transcript.student.nine ?? '—' }}</span>
+        <abbr v-if="studentState" :title="STUDENT_STATE_LABELS[studentState]" class="no-underline">
+          ({{ studentState }})
+        </abbr>
+      </p>
+    </section>
+
+    <div class="p-6">
+      <p class="text-xs text-muted-foreground">
+        <template v-for="(label, code) in MENTION_LABEL_FR" :key="code">
+          <span class="font-bold text-foreground">{{ code }}</span> : {{ label }}.&nbsp;
+        </template>
+      </p>
+
+      <section v-for="sem in transcript.semesters" :key="sem.number" class="mt-8">
+        <h3
+          class="mb-4 text-center font-heading text-lg font-extrabold uppercase underline decoration-2 underline-offset-4"
+        >
+          Semestre {{ sem.number }}
+        </h3>
+
+        <Table class="min-w-240 table-fixed border-collapse">
+          <colgroup>
+            <col class="w-[24%]" />
+            <col class="w-[6%]" />
+            <col class="w-[6%]" />
+            <col class="w-[4%]" />
+            <template v-for="session in SESSIONS" :key="session.key">
+              <col :class="session.key === 'retakeSession' ? 'w-[10%]' : 'w-[8%]'" />
+              <col class="w-[7%]" />
+              <col class="w-[7%]" />
+              <col class="w-[7%]" />
+            </template>
+          </colgroup>
+          <TableHeader>
+            <TableRow>
+              <TableHead rowspan="2" class="h-auto py-2">Enseignements</TableHead>
+              <TableHead rowspan="2" class="h-auto border-l border-border px-1 py-2 text-center whitespace-normal">
+                Vol. hor.
+              </TableHead>
+              <TableHead rowspan="2" class="h-auto border-l border-border px-1 py-2 text-center">Crédits</TableHead>
+              <TableHead rowspan="2" class="h-auto border-l border-border px-1 py-2 text-center">Coef</TableHead>
+              <TableHead
+                v-for="session in SESSIONS"
+                :key="session.key"
+                colspan="4"
+                class="h-auto border-l-2 border-border py-2 text-center"
               >
-                <div class="flex items-center justify-end gap-1.5">
-                  <span :class="isFailingScore(cell.score) ? 'text-destructive' : ''">
-                    {{ cell.prefix }}: {{ formatScore(cell.score) }}
-                  </span>
-                  <template v-if="isDeliberated(cell)">
-                    <span class="sr-only">note obtenue</span>
-                    <s class="font-medium text-muted-foreground">{{ formatScore(cell.original) }}</s>
-                    <Badge>Délibérée</Badge>
-                  </template>
-                  <!-- Emplacement réservé sur chaque ligne pour que les notes restent alignées. -->
-                  <span v-if="canDeliberate && cell.deliberable" class="w-7 shrink-0">
+                {{ session.label }}
+              </TableHead>
+            </TableRow>
+            <TableRow class="border-t border-border">
+              <template v-for="session in SESSIONS" :key="session.key">
+                <TableHead class="h-auto border-l-2 border-border px-1 py-2 text-center">Notes</TableHead>
+                <TableHead class="h-auto border-l border-border px-1 py-2 text-center whitespace-normal">
+                  Moyenne UE
+                </TableHead>
+                <TableHead class="h-auto border-l border-border px-1 py-2 text-center whitespace-normal">
+                  Crédits acquis
+                </TableHead>
+                <TableHead class="h-auto border-l border-border px-1 py-2 text-center">Mention</TableHead>
+              </template>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            <template v-for="ue in sem.teachingUnits" :key="ue.code">
+              <TableRow class="border-t-2 border-b border-border hover:bg-transparent">
+                <TableCell class="px-2 py-1.5 font-bold whitespace-normal uppercase">
+                  {{ ue.code }} : {{ ue.name }}
+                </TableCell>
+                <TableCell class="border-l border-border" />
+                <TableCell class="border-l border-border px-1 py-1.5 text-center font-bold">{{ ue.credits }}</TableCell>
+                <TableCell class="border-l border-border" />
+                <template v-for="session in SESSIONS" :key="session.key">
+                  <TableCell class="border-l-2 border-border" />
+                  <TableCell
+                    :rowspan="ue.subjects.length + 1"
+                    class="border-l border-border text-center font-bold tabular-nums"
+                  >
+                    {{ formatAverage(ue[session.key].unitAverage) }}
+                  </TableCell>
+                  <TableCell :rowspan="ue.subjects.length + 1" class="border-l border-border text-center tabular-nums">
+                    {{ ue[session.key].creditsEarned }}
+                  </TableCell>
+                  <TableCell :rowspan="ue.subjects.length + 1" class="border-l border-border text-center">
+                    <Badge
+                      :variant="mentionVariant(ue[session.key].mention)"
+                      :title="MENTION_LABEL_FR[ue[session.key].mention]"
+                    >
+                      {{ ue[session.key].mention }}
+                    </Badge>
+                  </TableCell>
+                </template>
+              </TableRow>
+
+              <TableRow v-for="subj in ue.subjects" :key="subj.id" class="border-b border-border">
+                <TableCell class="px-2 py-1.5 whitespace-normal">{{ subj.name }}</TableCell>
+                <TableCell class="border-l border-border px-1 py-1.5 text-center tabular-nums">
+                  {{ subj.hourlyVolume }}h
+                </TableCell>
+                <TableCell class="border-l border-border px-1 py-1.5 text-center tabular-nums">
+                  {{ subj.credits }}
+                </TableCell>
+                <TableCell class="border-l border-border" />
+                <TableCell
+                  class="border-l-2 border-border px-1 py-1.5 text-center tabular-nums"
+                  :class="isFailingNote(subj.regularSession) && 'text-destructive'"
+                >
+                  {{ formatNote(subj.regularSession) }}
+                </TableCell>
+                <TableCell class="border-l-2 border-border px-1 py-1 tabular-nums">
+                  <div class="flex items-center justify-center gap-1">
+                    <template v-if="isDeliberated(subj.retakeSession)">
+                      <span class="sr-only">délibérée, note obtenue</span>
+                      <s class="text-xs text-muted-foreground">{{ subj.retakeSession.original?.toFixed(2) }}</s>
+                    </template>
+                    <span
+                      :class="[
+                        wasRetaken(subj) && 'font-bold',
+                        isFailingNote(retakeColumnNote(subj)) ? 'text-destructive' : wasRetaken(subj) && 'text-primary',
+                      ]"
+                      :title="wasRetaken(subj) ? 'Note de rattrapage' : 'Note de la normale reportée'"
+                    >
+                      {{ formatNote(retakeColumnNote(subj)) }}
+                    </span>
                     <Button
-                      v-if="isFailingScore(cell.score) || isDeliberated(cell)"
+                      v-if="canDeliberateSubject(subj)"
                       variant="ghost"
                       size="icon"
                       emphasis="compact"
-                      class="size-7"
+                      class="size-6"
                       :aria-label="`Délibérer le rattrapage de ${subj.name}`"
                       :title="`Délibérer le rattrapage de ${subj.name}`"
                       @click="openDeliberation(subj)"
                     >
                       <GavelIcon aria-hidden="true" />
                     </Button>
+                  </div>
+                </TableCell>
+              </TableRow>
+            </template>
+          </TableBody>
+        </Table>
+
+        <h4 class="mt-6 mb-3 text-center font-heading text-base font-extrabold uppercase">
+          Résultats semestre {{ sem.number }}
+        </h4>
+
+        <Table class="table-fixed border-collapse">
+          <TableHeader>
+            <TableRow>
+              <TableHead
+                v-for="(session, i) in SESSIONS"
+                :key="session.key"
+                class="text-center"
+                :class="i > 0 && 'border-l-2 border-border'"
+              >
+                {{ session.label }}
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            <TableRow class="border-b border-border hover:bg-transparent">
+              <TableCell
+                v-for="(session, i) in SESSIONS"
+                :key="session.key"
+                class="py-2"
+                :class="i > 0 && 'border-l-2 border-border'"
+              >
+                Crédits validés :
+                <span class="font-bold tabular-nums">{{ sem.result[session.key].creditsValidated }}</span>
+              </TableCell>
+            </TableRow>
+            <TableRow class="border-b border-border hover:bg-transparent">
+              <TableCell
+                v-for="(session, i) in SESSIONS"
+                :key="session.key"
+                class="py-2 whitespace-normal"
+                :class="i > 0 && 'border-l-2 border-border'"
+              >
+                <span class="sr-only">Résultat : {{ STATUS_LABEL_FR[sem.result[session.key].status] }}</span>
+                <span aria-hidden="true" class="flex flex-wrap items-center gap-x-4 gap-y-1">
+                  Résultat :
+                  <span
+                    v-for="choice in statusChoices"
+                    :key="choice"
+                    class="inline-flex items-center gap-1.5"
+                    :class="choice === sem.result[session.key].status ? 'font-bold' : 'text-muted-foreground'"
+                  >
+                    {{ STATUS_LABEL_FR[choice] }}
+                    <span
+                      class="flex size-4 items-center justify-center border-2 border-border"
+                      :class="choice === sem.result[session.key].status && statusClass[choice]"
+                    >
+                      <CheckIcon v-if="choice === sem.result[session.key].status" class="size-3" />
+                    </span>
                   </span>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+                </span>
+              </TableCell>
+            </TableRow>
+          </TableBody>
+        </Table>
+      </section>
 
-      <div class="mt-2 flex flex-wrap gap-4">
-        <div class="min-w-50 flex-1 border-2 border-border bg-muted p-3.5">
-          <div class="text-[11px] font-bold text-muted-foreground uppercase">Crédits validés — Normale</div>
-          <div class="font-heading text-xl font-extrabold">{{ sem.result.regularSession.creditsValidated }}</div>
+      <section class="mt-10 border-2 border-border shadow-brutal-md">
+        <div
+          class="border-b-2 border-border px-4 py-3 font-heading text-lg font-extrabold uppercase"
+          :class="statusClass[transcript.annualResult]"
+        >
+          Résultat annuel : {{ STATUS_LABEL_FR[transcript.annualResult] }}
+          <span v-if="transcript.cumulExpired" class="ml-2 text-sm font-semibold normal-case">
+            (dette non rattrapée)
+          </span>
         </div>
-        <div class="min-w-50 flex-1 border-2 border-border bg-muted p-3.5">
-          <div class="text-[11px] font-bold text-muted-foreground uppercase">Crédits validés — Rattrapage</div>
-          <div class="font-heading text-xl font-extrabold">{{ sem.result.retakeSession.creditsValidated }}</div>
+        <div class="grid grid-cols-2 px-4 py-3 text-xs text-muted-foreground">
+          <span>Les membres du Jury,</span>
+          <span>Le Président du Jury,</span>
         </div>
-      </div>
+      </section>
+
+      <p class="mx-auto mt-10 max-w-56 text-center text-sm">Le Doyen de la {{ transcript.institution.faculty }}</p>
     </div>
 
-    <div
-      class="border-b-2 border-border p-5 text-center font-heading text-[26px] font-extrabold tracking-wide"
-      :class="resultBandClass[transcript.annualResult]"
-    >
-      {{ STATUS_LABEL_FR[transcript.annualResult] }}
-      <span v-if="transcript.cumulExpired" class="block text-sm font-semibold">(dette non rattrapée)</span>
-    </div>
-
-    <div class="flex justify-end p-6">
-      <Button variant="secondary" :disabled="exporting" @click="exportPdf">
-        {{ exporting ? 'Export en cours…' : 'Exporter en PDF' }}
+    <footer class="flex justify-end gap-3 border-t-2 border-border p-6">
+      <Button variant="secondary" :disabled="!!exporting" @click="exportTranscript('docx')">
+        {{ exporting === 'docx' ? 'Export en cours…' : 'Exporter en Word' }}
       </Button>
-    </div>
-  </div>
+      <Button variant="secondary" :disabled="!!exporting" @click="exportTranscript('pdf')">
+        {{ exporting === 'pdf' ? 'Export en cours…' : 'Exporter en PDF' }}
+      </Button>
+    </footer>
+  </article>
 
   <DeliberateScoreDialog
     v-if="canDeliberate"

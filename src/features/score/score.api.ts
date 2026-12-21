@@ -1,5 +1,7 @@
 import { isAxiosError } from 'axios'
 import { apiClient } from '@/shared/api/client'
+import { downloadFile } from '@/shared/api/download'
+import type { Level } from '@/features/academic-year'
 import type { Student } from '@/features/student'
 import { SESSION_CODE, type ExamSession, type Score, type SubjectEligibleStudents } from './score.types'
 
@@ -63,4 +65,13 @@ export async function fetchCurrentYearRetakeScore(studentId: number, subjectId: 
 export async function deliberateScore(id: number, score: number): Promise<Score> {
   const { data } = await apiClient.put<{ data: Score }>(`/scores/${id}/deliberation`, { score })
   return data.data
+}
+
+const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+
+/** Notes SN et SR du niveau, année en cours, ou d'une seule de ses matières ; cumulants en fin de feuille. */
+export async function downloadScoreSheet(level: Level, subjectId?: number): Promise<void> {
+  const params: Record<string, string> = { class: level }
+  if (subjectId) params.subject_id = String(subjectId)
+  await downloadFile('/scores/sheet', XLSX_MIME, `notes-${level}.xlsx`, params)
 }

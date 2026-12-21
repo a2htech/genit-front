@@ -36,7 +36,7 @@ const router = useRouter()
 const context = useContextStore()
 const { can } = usePermissions()
 
-const PAGE_SIZE = 10
+const PAGE_SIZE = 50
 const search = ref('')
 const page = ref(1)
 watch(search, () => (page.value = 1))

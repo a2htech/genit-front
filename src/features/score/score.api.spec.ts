@@ -1,14 +1,18 @@
+import type { InternalAxiosRequestConfig } from 'axios'
 import { expect, it } from 'bun:test'
-import { BODY, mockApi, testApiCalls } from '@/shared/api/testing'
+import { BODY, mockApi, mockDownloadLink, testApiCalls } from '@/shared/api/testing'
 import {
   deleteScore,
   deliberateScore,
+  downloadScoreSheet,
   fetchCurrentYearRetakeScore,
   fetchEligibleStudents,
   fetchRetakeEligibleStudents,
   storeScoresForSubject,
   updateScore,
 } from './score.api'
+
+mockDownloadLink()
 
 testApiCalls([
   ['GET /subjects/3/eligible-students', () => fetchEligibleStudents(3), BODY.data],
@@ -33,9 +37,22 @@ testApiCalls([
     BODY.data,
   ],
   ['PUT /scores/4/deliberation {"score":10}', () => deliberateScore(4, 10), BODY.data],
+  ['GET /scores/sheet?class=M1', () => downloadScoreSheet('M1')],
+  ['GET /scores/sheet?class=M1&subject_id=3', () => downloadScoreSheet('M1', 3)],
 ])
 
 it('reads a 404 as no retake score this year', async () => {
   mockApi(() => ({ status: 404 }))
   expect(await fetchCurrentYearRetakeScore(7, 3)).toBeNull()
+})
+
+it('asks the score sheet as an Excel blob', async () => {
+  let config: InternalAxiosRequestConfig | undefined
+  mockApi((request) => {
+    config = request
+    return {}
+  })
+  await downloadScoreSheet('M1')
+  expect(config?.headers.Accept).toBe('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+  expect(config?.responseType).toBe('blob')
 })

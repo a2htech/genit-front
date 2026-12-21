@@ -7,22 +7,17 @@ import { Badge } from '@/design-system/ui/badge'
 import { Button } from '@/design-system/ui/button'
 import { Card } from '@/design-system/ui/card'
 import { Empty, EmptyDescription, EmptyTitle } from '@/design-system/ui/empty'
+import { Input } from '@/design-system/ui/input'
 import { Skeleton, StatCardSkeleton, TableRowsSkeleton } from '@/design-system/ui/skeleton'
 import { Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow } from '@/design-system/ui/table'
 import { ToggleGroup, ToggleGroupItem } from '@/design-system/ui/toggle-group'
 import { useContextStore } from '@/features/academic-year'
 import { usePermissions } from '@/features/auth'
-import {
-  ACADEMIC_STATUS_CODES,
-  ACADEMIC_STATUS_LABELS,
-  ACADEMIC_STATUS_VARIANTS,
-  studentFullName,
-  useStudentsQuery,
-  type AcademicStatusCode,
-} from '@/features/student'
+import { studentFullName, useStudentsQuery } from '@/features/student'
 import { apiErrorMessage } from '@/shared/api/errors'
+import { downloadDecisionLists, downloadTranscriptsArchive, type DecisionListsFormat } from './transcript.api'
 import { useAnnualResultsQuery, useCalculateAnnualResultsForClassMutation } from './transcript.queries'
-import { isDecisionApplicable } from './transcript.types'
+import { decisionListLabel, decisionListOf, decisionListsFor, type DecisionList } from './transcript.types'
 
 const router = useRouter()
 const context = useContextStore()
@@ -44,29 +39,68 @@ async function recalculate() {
   }
 }
 
+const exporting = ref<DecisionListsFormat | 'zip' | null>(null)
+const hasRegistered = computed(() => students.value?.some((s) => s.registered) ?? false)
+
+async function runExport(format: DecisionListsFormat | 'zip') {
+  errorMessage.value = null
+  exporting.value = format
+  try {
+    await (format === 'zip'
+      ? downloadTranscriptsArchive(context.level!)
+      : downloadDecisionLists(context.level!, format))
+  } catch (e) {
+    errorMessage.value = apiErrorMessage(e)
+  } finally {
+    exporting.value = null
+  }
+}
+
 const studentsById = computed(() => new Map((students.value ?? []).map((s) => [s.id, s])))
 
-/** Seules les décisions possibles à ce niveau ont une carte et un filtre. */
-const statCards = computed(() =>
-  ACADEMIC_STATUS_CODES.filter((status) => isDecisionApplicable(status, context.level!)).map((status) => ({
-    status,
-    count: (annualResults.value ?? []).filter((r) => r.status === status).length,
+const listCards = computed(() =>
+  decisionListsFor(context.level!).map((list) => ({
+    list,
+    label: decisionListLabel(list, context.level!),
+    count: (annualResults.value ?? []).filter((r) => decisionListOf(r) === list).length,
   })),
 )
-const statsGridClass = computed(() => (statCards.value.length >= 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'))
+const statsGridClass = computed(() => (listCards.value.length >= 4 ? 'sm:grid-cols-4' : 'sm:grid-cols-3'))
 
-const filter = ref<AcademicStatusCode | 'all'>('all')
-watch(statCards, (cards) => {
-  if (filter.value !== 'all' && !cards.some((c) => c.status === filter.value)) filter.value = 'all'
+const LIST_VARIANTS: Record<DecisionList, 'success' | 'warning' | 'destructive' | 'critical'> = {
+  admitted: 'success',
+  cumulants: 'warning',
+  repeaters: 'destructive',
+  not_reenrolled: 'critical',
+}
+
+const selected = ref<DecisionList | 'all'>('all')
+watch(listCards, (cards) => {
+  if (selected.value !== 'all' && !cards.some((c) => c.list === selected.value)) selected.value = 'all'
 })
 
+// Cliquer l'onglet actif le désélectionnerait : un filtre reste toujours actif.
+function selectList(value: unknown) {
+  if (value) selected.value = value as DecisionList | 'all'
+}
+
+const search = ref('')
+
+// Le back trie par nom, comme dans le fichier exporté.
 const rows = computed(() => {
-  const list = annualResults.value ?? []
-  return (filter.value === 'all' ? list : list.filter((r) => r.status === filter.value)).map((result) => ({
-    result,
-    student: studentsById.value.get(result.student_id) ?? null,
-  }))
+  const term = search.value.toLowerCase().trim()
+  return (annualResults.value ?? [])
+    .map((result) => ({
+      result,
+      list: decisionListOf(result),
+      student: studentsById.value.get(result.student_id) ?? null,
+    }))
+    .filter((row) => selected.value === 'all' || row.list === selected.value)
+    .filter((row) => !term || (row.student ? studentFullName(row.student) : '').toLowerCase().includes(term))
 })
+const showsList = computed(() => selected.value === 'all')
+const showsDebts = computed(() => selected.value !== 'admitted')
+const columnCount = computed(() => 1 + Number(showsList.value) + Number(showsDebts.value))
 
 function openTranscript(studentId: number) {
   router.push({ name: 'transcript', params: { studentId: String(studentId) } })
@@ -77,14 +111,30 @@ function openTranscript(studentId: number) {
   <div>
     <div class="mb-5 flex flex-wrap items-center justify-between gap-4">
       <h1 class="font-heading text-2xl font-extrabold">Résultats — {{ context.level }}</h1>
-      <Button
-        v-if="can('results.calculate')"
-        variant="secondary"
-        :disabled="calculateMutation.isPending.value"
-        @click="recalculate"
-      >
-        {{ calculateMutation.isPending.value ? 'Calcul en cours…' : 'Recalculer les résultats' }}
-      </Button>
+      <div class="flex flex-wrap gap-3">
+        <Button variant="secondary" :disabled="!!exporting || !annualResults?.length" @click="runExport('xlsx')">
+          {{ exporting === 'xlsx' ? 'Export en cours…' : 'Exporter en Excel' }}
+        </Button>
+        <Button variant="secondary" :disabled="!!exporting || !annualResults?.length" @click="runExport('pdf')">
+          {{ exporting === 'pdf' ? 'Export en cours…' : 'Exporter en PDF' }}
+        </Button>
+        <Button
+          v-if="can('transcripts.view')"
+          variant="secondary"
+          :disabled="!!exporting || !hasRegistered"
+          @click="runExport('zip')"
+        >
+          {{ exporting === 'zip' ? 'Export en cours…' : 'Exporter les fiches (ZIP)' }}
+        </Button>
+        <Button
+          v-if="can('results.calculate')"
+          variant="secondary"
+          :disabled="calculateMutation.isPending.value"
+          @click="recalculate"
+        >
+          {{ calculateMutation.isPending.value ? 'Calcul en cours…' : 'Recalculer les résultats' }}
+        </Button>
+      </div>
     </div>
 
     <Alert v-if="errorMessage" variant="destructive" class="mb-4">{{ errorMessage }}</Alert>
@@ -92,9 +142,9 @@ function openTranscript(studentId: number) {
     <template v-if="isPending">
       <div class="mb-5.5 grid grid-cols-2 gap-4" :class="statsGridClass">
         <StatCardSkeleton
-          v-for="card in statCards"
-          :key="card.status"
-          :label="ACADEMIC_STATUS_LABELS[card.status]"
+          v-for="card in listCards"
+          :key="card.list"
+          :label="card.label"
           class="px-4 py-3"
           value-class="h-8 w-14"
         />
@@ -103,14 +153,11 @@ function openTranscript(studentId: number) {
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>#</TableHead>
             <TableHead>Étudiant</TableHead>
-            <TableHead class="w-32">Décision</TableHead>
-            <TableHead>Matières non acquises</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
-          <TableRowsSkeleton :rows="5" :columns="4" />
+          <TableRowsSkeleton :rows="5" :columns="1" />
         </TableBody>
       </Table>
     </template>
@@ -128,33 +175,43 @@ function openTranscript(studentId: number) {
 
       <template v-else>
         <div class="mb-5.5 grid grid-cols-2 gap-4" :class="statsGridClass">
-          <Card v-for="card in statCards" :key="card.status" class="px-4 py-3">
-            <div class="text-xs font-extrabold text-muted-foreground uppercase">
-              {{ ACADEMIC_STATUS_LABELS[card.status] }}
-            </div>
+          <Card v-for="card in listCards" :key="card.list" class="px-4 py-3">
+            <div class="text-xs font-extrabold text-muted-foreground uppercase">{{ card.label }}</div>
             <div class="font-heading text-3xl font-extrabold">{{ card.count }}</div>
           </Card>
         </div>
 
-        <ToggleGroup v-model="filter" type="single" variant="outline" class="mb-4">
-          <ToggleGroupItem value="all" size="sm">Tous</ToggleGroupItem>
-          <ToggleGroupItem v-for="card in statCards" :key="card.status" :value="card.status" size="sm">
-            {{ ACADEMIC_STATUS_LABELS[card.status] }}
-          </ToggleGroupItem>
-        </ToggleGroup>
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <ToggleGroup :model-value="selected" type="single" variant="outline" @update:model-value="selectList">
+            <ToggleGroupItem value="all" size="sm">Tous</ToggleGroupItem>
+            <ToggleGroupItem v-for="card in listCards" :key="card.list" :value="card.list" size="sm">
+              {{ card.label }}
+            </ToggleGroupItem>
+          </ToggleGroup>
+          <Input
+            v-model="search"
+            type="search"
+            placeholder="Rechercher par nom ou prénom…"
+            aria-label="Nom ou prénom"
+            class="w-72"
+          />
+        </div>
 
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>#</TableHead>
               <TableHead>Étudiant</TableHead>
-              <TableHead class="w-32">Décision</TableHead>
-              <TableHead>Matières non acquises</TableHead>
+              <TableHead v-if="showsList" class="w-56">Liste</TableHead>
+              <TableHead v-if="showsDebts">Matières non acquises</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            <TableEmpty v-if="rows.length === 0" :colspan="4">
-              <div class="text-center text-sm font-semibold text-muted-foreground">Aucun étudiant dans ce filtre.</div>
+            <TableEmpty v-if="rows.length === 0" :colspan="columnCount">
+              <div class="text-center text-sm font-semibold text-muted-foreground">
+                {{
+                  search.trim() ? 'Aucun étudiant ne correspond à cette recherche.' : 'Aucun étudiant dans cette liste.'
+                }}
+              </div>
             </TableEmpty>
             <TableRow
               v-for="row in rows"
@@ -162,24 +219,16 @@ function openTranscript(studentId: number) {
               interactive
               @click="openTranscript(row.result.student_id)"
             >
-              <TableCell class="font-bold">{{ row.result.student_id }}</TableCell>
               <TableCell>
                 {{ row.student ? studentFullName(row.student) : `Étudiant #${row.result.student_id}` }}
               </TableCell>
-              <TableCell>
-                <Badge
-                  :variant="row.result.expired ? 'critical' : ACADEMIC_STATUS_VARIANTS[row.result.status]"
-                  :title="
-                    row.result.expired
-                      ? 'Dette non rattrapée dans le délai imparti : ne peut plus se réinscrire à ce niveau.'
-                      : undefined
-                  "
-                >
-                  <BanIcon v-if="row.result.expired" aria-hidden="true" class="size-3" />
-                  {{ row.result.expired ? 'Exclu(e)' : ACADEMIC_STATUS_LABELS[row.result.status] }}
+              <TableCell v-if="showsList">
+                <Badge :variant="LIST_VARIANTS[row.list]">
+                  <BanIcon v-if="row.list === 'not_reenrolled'" aria-hidden="true" class="size-3" />
+                  {{ decisionListLabel(row.list, context.level!) }}
                 </Badge>
               </TableCell>
-              <TableCell>
+              <TableCell v-if="showsDebts">
                 <div class="flex flex-wrap gap-1.5">
                   <Badge v-for="subj in row.result.failed_subjects" :key="subj.id" variant="destructive">
                     {{ subj.name }}
