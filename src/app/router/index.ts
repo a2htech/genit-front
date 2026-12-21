@@ -15,12 +15,13 @@ const routes: RouteRecordRaw[] = [
     path: '/',
     name: 'dashboard',
     component: () => import('../pages/DashboardPage.vue'),
+    meta: { title: 'Tableau de bord' },
   },
   {
     path: '/unauthorized',
     name: 'unauthorized',
     component: () => import('../pages/UnauthorizedPage.vue'),
-    meta: { requiresAuth: false, requiresContext: false },
+    meta: { title: 'Accès refusé', requiresAuth: false, requiresContext: false },
   },
   ...authRoutes,
   ...academicYearRoutes,
@@ -36,7 +37,7 @@ const routes: RouteRecordRaw[] = [
           path: '/ds',
           name: 'ds-preview',
           component: () => import('../dev/DsPreviewPage.vue'),
-          meta: { requiresAuth: false, requiresContext: false },
+          meta: { title: 'Design system', requiresAuth: false, requiresContext: false },
         },
       ]
     : []),
@@ -63,6 +64,10 @@ router.beforeEach(async (to) => {
   const context = useContextStore()
   if (!context.hasContext) return { name: 'context-setup' }
   return true
+})
+
+router.afterEach((to) => {
+  document.title = to.meta.title ? `${to.meta.title} · GestNotes` : 'GestNotes'
 })
 
 export default router

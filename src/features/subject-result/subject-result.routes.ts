@@ -5,6 +5,6 @@ export const subjectResultRoutes: RouteRecordRaw[] = [
     path: '/forced-results',
     name: 'forced-results',
     component: () => import('./ForcedResultListPage.vue'),
-    meta: { permission: 'results.force' },
+    meta: { title: 'Résultats forcés', permission: 'results.force' },
   },
 ]

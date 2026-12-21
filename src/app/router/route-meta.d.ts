@@ -3,6 +3,7 @@ import type { Permission } from '@/features/auth'
 
 declare module 'vue-router' {
   interface RouteMeta {
+    title?: string
     requiresAuth?: boolean
     requiresContext?: boolean
     /** Onglet de navigation gardé actif sur une page de détail. */
