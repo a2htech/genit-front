@@ -59,7 +59,7 @@ export function useArchivedStudentsQuery(filters: Ref<ArchivedStudentFilters>) {
   })
 }
 
-/** `GET /students/{id}` est sous CurrentAcademicYearScope : un étudiant d'une autre année ressort en 404, pas la peine de réessayer. */
+/** 404 = l'étudiant n'existe pas (les archivés et les autres années s'ouvrent) : pas la peine de réessayer. */
 export function useStudentQuery(id: Ref<number | null>) {
   return useQuery({
     queryKey: computed(() => studentKey(id.value)),
