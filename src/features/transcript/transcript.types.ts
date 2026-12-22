@@ -1,5 +1,6 @@
 import type { Level } from '@/features/academic-year'
-import type { AcademicStatusCode } from '@/features/student'
+import type { AcademicStatusCode, AnnualResult } from '@/features/student'
+import { isFailingScore } from '@/shared/utils/format'
 
 /** AcademicStatusEnum::label() côté back (P/C/R/T résolus en toutes lettres). */
 export type AcademicStatusLabel = 'PASSED' | 'CONDITIONAL' | 'FAILED' | 'COMPLETED'
@@ -28,6 +29,16 @@ export interface TranscriptScore {
   score: number | null
   original: number | null
   absent: boolean
+}
+
+/** Comme le PDF : ABS pour une absence, case vide sans note. */
+export function formatNote(note: TranscriptScore): string {
+  if (note.absent) return 'ABS'
+  return note.score === null ? '' : note.score.toFixed(2)
+}
+
+export function isFailingNote(note: TranscriptScore): boolean {
+  return note.absent || isFailingScore(note.score)
 }
 
 export interface TranscriptSubject {
@@ -93,23 +104,6 @@ export interface Transcript {
   semesters: TranscriptSemester[]
   annualResult: AcademicStatusLabel
   cumulExpired: boolean
-}
-
-export interface FailedSubject {
-  id: number
-  name: string
-}
-
-/** Décision annuelle (P/C/R/T) déjà calculée et persistée pour un étudiant, telle que listée par classe. */
-export interface AnnualResult {
-  id: number
-  student_id: number
-  class: string
-  class_year: number
-  status: AcademicStatusCode
-  /** La dette de l'année précédente n'a pas été rattrapée à temps (cumul expiré). */
-  expired: boolean
-  failed_subjects: FailedSubject[]
 }
 
 /** AcademicStatusEnum::allowsCumul()/isTerminal() côté back : pas de cumul en L3/M2, seul M2 est terminal. */
