@@ -1,12 +1,23 @@
 import { apiClient } from '@/shared/api/client'
 import { fetchAllPages, type LaravelPage } from '@/shared/api/pagination'
 import type { Level } from '@/features/academic-year'
-import type { Subject, SubjectFormValues, SubjectUpdatePayload, TeachingUnit } from './teaching-unit.types'
+import type {
+  Subject,
+  SubjectDetail,
+  SubjectFormValues,
+  SubjectUpdatePayload,
+  TeachingUnit,
+} from './teaching-unit.types'
 
 export async function fetchTeachingUnits(level: Level): Promise<TeachingUnit[]> {
   return fetchAllPages((page) =>
     apiClient.get<LaravelPage<TeachingUnit>>('/teaching-units', { params: { class: level, page } }).then((r) => r.data),
   )
+}
+
+export async function fetchSubject(id: number): Promise<SubjectDetail> {
+  const { data } = await apiClient.get<{ data: SubjectDetail }>(`/subjects/${id}`)
+  return data.data
 }
 
 export async function createSubject(payload: SubjectFormValues): Promise<Subject> {
