@@ -1,7 +1,7 @@
-import { computed, toValue, type MaybeRefOrGetter } from 'vue'
+import { computed, toValue, type MaybeRefOrGetter, type Ref } from 'vue'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { useContextStore, type Level } from '@/features/academic-year'
-import { createSubject, deleteSubject, fetchTeachingUnits, updateSubject } from './teaching-unit.api'
+import { createSubject, deleteSubject, fetchSubject, fetchTeachingUnits, updateSubject } from './teaching-unit.api'
 import type { SubjectFormValues, SubjectUpdatePayload } from './teaching-unit.types'
 
 /** Préfixe commun à tous les niveaux, pour invalider le programme en entier. */
@@ -22,10 +22,25 @@ export function useTeachingUnitsQuery(levelSource?: MaybeRefOrGetter<Level>) {
   })
 }
 
+const allSubjectsKey = ['subject'] as const
+
+export function useSubjectQuery(id: Ref<number | null>) {
+  return useQuery({
+    queryKey: computed(() => [...allSubjectsKey, id.value] as const),
+    queryFn: () => fetchSubject(id.value!),
+    enabled: computed(() => id.value !== null),
+    retry: false,
+  })
+}
+
+/** Une fiche matière liste aussi ses voisines d'UE : toutes sont périmées. */
 function useInvalidateTeachingUnits() {
   const context = useContextStore()
   const queryClient = useQueryClient()
-  return () => queryClient.invalidateQueries({ queryKey: teachingUnitsKey(context.level) })
+  return () => {
+    queryClient.invalidateQueries({ queryKey: teachingUnitsKey(context.level) })
+    queryClient.invalidateQueries({ queryKey: allSubjectsKey })
+  }
 }
 
 export function useCreateSubjectMutation() {

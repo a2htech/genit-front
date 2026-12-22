@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, type Component } from 'vue'
+import { computed, ref, watch, type Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeftIcon, CalendarIcon, FileTextIcon, MapPinIcon, PencilIcon, PhoneIcon, Trash2Icon } from '@lucide/vue'
 import { Alert } from '@/design-system/ui/alert'
@@ -8,16 +8,28 @@ import { Button } from '@/design-system/ui/button'
 import { ConfirmDialog } from '@/design-system/ui/confirm-dialog'
 import { Empty, EmptyDescription, EmptyTitle } from '@/design-system/ui/empty'
 import { Skeleton } from '@/design-system/ui/skeleton'
+import { ToggleGroup, ToggleGroupItem } from '@/design-system/ui/toggle-group'
+import { LEVELS, useContextStore, useCurrentAcademicYearQuery, type Level } from '@/features/academic-year'
 import { usePermissions } from '@/features/auth'
+import {
+  ACADEMIC_STATUS_LABELS,
+  ACADEMIC_STATUS_VARIANTS,
+  SEX_LABELS,
+  STUDENT_STATE_LABELS,
+  StudentFormModal,
+  studentFullName,
+  useDeleteStudentMutation,
+  useStudentQuery,
+} from '@/features/student'
+import { TranscriptGrades } from '@/features/transcript'
 import { apiErrorMessage } from '@/shared/api/errors'
 import { formatAcademicYear, formatDate } from '@/shared/utils/format'
-import StudentFormModal from './StudentFormModal.vue'
-import { useDeleteStudentMutation, useStudentQuery } from './student.queries'
-import { ACADEMIC_STATUS_VARIANTS, SEX_LABELS, STUDENT_STATE_LABELS, studentFullName } from './student.types'
 
 const route = useRoute()
 const router = useRouter()
+const context = useContextStore()
 const { can } = usePermissions()
+const { data: currentYear } = useCurrentAcademicYearQuery()
 
 const studentId = computed(() => {
   const raw = route.params.studentId as string | undefined
@@ -25,6 +37,49 @@ const studentId = computed(() => {
 })
 
 const { data: student, isPending, isError } = useStudentQuery(studentId)
+
+// Édition, suppression et bulletins restent limités à l'année courante côté back (404 ailleurs).
+const isCurrent = computed(
+  () => !!student.value && !student.value.archived && student.value.class_year === currentYear.value?.year,
+)
+
+interface JourneyStep {
+  year: number
+  level: string
+  label: string
+  variant: BadgeVariants['variant']
+  expired: boolean
+}
+
+/** Une carte par décision annuelle, plus l'année en cours tant qu'elle n'en a pas. */
+const journey = computed<JourneyStep[]>(() => {
+  const s = student.value
+  if (!s) return []
+  const steps: JourneyStep[] = [...s.annual_results]
+    .sort((a, b) => a.class_year - b.class_year)
+    .map((r) => ({
+      year: r.class_year,
+      level: r.class,
+      label: ACADEMIC_STATUS_LABELS[r.status],
+      variant: ACADEMIC_STATUS_VARIANTS[r.status],
+      expired: r.expired,
+    }))
+  if (isCurrent.value && !steps.some((step) => step.year === s.class_year)) {
+    steps.push({ year: s.class_year, level: s.class, label: 'En cours', variant: 'outline', expired: false })
+  }
+  return steps
+})
+
+/** Niveaux réellement passés, dans l'ordre du cursus ; le niveau courant est affiché d'abord. */
+const gradeLevels = computed<Level[]>(() => {
+  const s = student.value
+  if (!s) return []
+  const sat = new Set<string>([...s.annual_results.map((r) => r.class), s.class])
+  return LEVELS.map((l) => l.value).filter((level) => sat.has(level))
+})
+const pickedLevel = ref<Level | null>(null)
+const gradeLevel = computed(() => pickedLevel.value ?? student.value?.class ?? null)
+watch(studentId, () => (pickedLevel.value = null))
 
 const initials = computed(() => {
   const s = student.value
@@ -118,9 +173,7 @@ async function confirmDelete() {
 
   <Empty v-else-if="isError || !student">
     <EmptyTitle>Étudiant introuvable</EmptyTitle>
-    <EmptyDescription>
-      Cet étudiant n'existe pas, ou n'est pas inscrit sur l'année universitaire en cours.
-    </EmptyDescription>
+    <EmptyDescription>Cet étudiant n'existe pas, ou a été supprimé.</EmptyDescription>
     <Button as-child class="mt-4">
       <RouterLink :to="{ name: 'students' }">Retour à la liste</RouterLink>
     </Button>
@@ -130,8 +183,9 @@ async function confirmDelete() {
     <div class="flex flex-wrap items-center justify-between gap-8 border-b-2 border-border p-10">
       <div class="min-w-70 flex-1">
         <div class="flex flex-wrap items-center gap-2.5">
+          <Badge v-if="student.archived">Archivé(e)</Badge>
           <Badge :variant="ACADEMIC_STATUS_VARIANTS[student.state]">{{ STUDENT_STATE_LABELS[student.state] }}</Badge>
-          <Badge :variant="student.registered ? 'success' : 'warning'">
+          <Badge v-if="isCurrent" :variant="student.registered ? 'success' : 'warning'">
             {{ student.registered ? 'Inscrit' : 'Non inscrit' }}
           </Badge>
         </div>
@@ -145,15 +199,20 @@ async function confirmDelete() {
         </div>
 
         <div class="mt-6 flex flex-wrap gap-2">
-          <Button v-if="can('students.manage')" variant="secondary" @click="formOpen = true">
+          <Button v-if="isCurrent && can('students.manage')" variant="secondary" @click="formOpen = true">
             <PencilIcon /> Éditer
           </Button>
-          <Button variant="secondary" as-child>
+          <!-- Le bulletin suit le niveau du contexte : ailleurs, il afficherait le mauvais niveau. -->
+          <Button
+            v-if="isCurrent && can('transcripts.view') && student.class === context.level"
+            variant="secondary"
+            as-child
+          >
             <RouterLink :to="{ name: 'transcript', params: { studentId: student.id } }">
               <FileTextIcon /> Voir le bulletin
             </RouterLink>
           </Button>
-          <Button v-if="can('students.manage')" variant="destructive" @click="askDelete">
+          <Button v-if="isCurrent && can('students.manage')" variant="destructive" @click="askDelete">
             <Trash2Icon /> Supprimer
           </Button>
         </div>
@@ -191,6 +250,54 @@ async function confirmDelete() {
       </div>
     </div>
   </div>
+
+  <template v-if="student">
+    <section class="mt-10">
+      <h2 class="mb-4 font-heading text-lg font-extrabold">Parcours</h2>
+      <p v-if="journey.length === 0" class="text-sm text-muted-foreground">Aucune année enregistrée.</p>
+      <ol v-else class="flex flex-wrap gap-3">
+        <li
+          v-for="step in journey"
+          :key="step.year"
+          class="min-w-44 border-2 border-border bg-card px-5 py-4 shadow-brutal-sm"
+        >
+          <div class="text-xs font-bold text-muted-foreground">{{ formatAcademicYear(step.year) }}</div>
+          <div class="mt-1 font-heading text-2xl font-extrabold">{{ step.level }}</div>
+          <div class="mt-2 flex flex-wrap gap-1.5">
+            <Badge :variant="step.variant">{{ step.label }}</Badge>
+            <Badge v-if="step.expired" variant="critical">Dette non rattrapée</Badge>
+          </div>
+        </li>
+      </ol>
+    </section>
+
+    <section v-if="can('transcripts.view')" class="mt-10">
+      <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h2 class="font-heading text-lg font-extrabold">Notes</h2>
+        <ToggleGroup
+          v-if="isCurrent && gradeLevels.length > 1"
+          :model-value="gradeLevel ?? undefined"
+          type="single"
+          variant="segmented"
+          size="sm"
+          aria-label="Niveau des notes"
+          @update:model-value="(v) => v && (pickedLevel = v as Level)"
+        >
+          <ToggleGroupItem v-for="level in gradeLevels" :key="level" :value="level">{{ level }}</ToggleGroupItem>
+        </ToggleGroup>
+      </div>
+      <TranscriptGrades
+        v-if="isCurrent && gradeLevel"
+        :student-id="student.id"
+        :level="gradeLevel"
+        :current-level="student.class"
+      />
+      <Empty v-else>
+        <EmptyTitle>Notes indisponibles</EmptyTitle>
+        <EmptyDescription>Les notes ne s'affichent que pour un étudiant de l'année en cours.</EmptyDescription>
+      </Empty>
+    </section>
+  </template>
 
   <StudentFormModal v-model:open="formOpen" :student="student ?? null" />
   <ConfirmDialog

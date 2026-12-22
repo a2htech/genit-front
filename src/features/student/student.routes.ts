@@ -13,10 +13,4 @@ export const studentRoutes: RouteRecordRaw[] = [
     component: () => import('./ArchivedStudentListPage.vue'),
     meta: { title: 'Étudiants archivés', nav: 'students', permission: 'students.view' },
   },
-  {
-    path: '/students/:studentId',
-    name: 'student-detail',
-    component: () => import('./StudentDetailPage.vue'),
-    meta: { title: 'Fiche étudiant', nav: 'students', permission: 'students.view' },
-  },
 ]

@@ -14,6 +14,7 @@ import {
 import { FullPageLoader } from '@/design-system/ui/full-page-loader'
 import { LEVELS, useContextStore, useCurrentAcademicYearQuery, type Level } from '@/features/academic-year'
 import { useAuthStore, usePermissions, type Permission } from '@/features/auth'
+import { SearchPalette } from '@/features/search'
 import { discardUnsavedChanges, hasUnsavedChanges } from '@/shared/lib/unsaved-changes'
 import { formatAcademicYear } from '@/shared/utils/format'
 
@@ -144,6 +145,8 @@ function confirmLevelChange() {
         <span class="h-8 w-px shrink-0 bg-border" />
 
         <div class="flex shrink-0 flex-wrap items-center gap-2">
+          <SearchPalette v-if="can('students.view') || can('curriculum.view')" />
+
           <span v-if="academicYearLabel" class="text-xs font-semibold whitespace-nowrap text-muted-foreground">
             <span class="text-[10px] font-bold tracking-wide uppercase">AU</span> {{ academicYearLabel }}
           </span>

@@ -37,9 +37,10 @@ import { useInvalidateStudentTranscripts, useTranscriptQuery } from './transcrip
 import {
   MENTION_LABEL_FR,
   STATUS_LABEL_FR,
+  formatNote,
+  isFailingNote,
   type AcademicStatusLabel,
   type Mention,
-  type TranscriptScore,
   type TranscriptSubject,
 } from './transcript.types'
 
@@ -116,15 +117,6 @@ const statusClass: Record<AcademicStatusLabel, string> = {
 
 function mentionVariant(mention: Mention) {
   return mention === 'NV' ? 'destructive' : 'success'
-}
-
-function formatNote(note: TranscriptScore) {
-  if (note.absent) return 'ABS'
-  return note.score === null ? '' : note.score.toFixed(2)
-}
-
-function isFailingNote(note: TranscriptScore) {
-  return note.absent || isFailingScore(note.score)
 }
 
 function wasRetaken(subject: TranscriptSubject) {

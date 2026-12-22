@@ -18,6 +18,13 @@ const routes: RouteRecordRaw[] = [
     meta: { title: 'Tableau de bord' },
   },
   {
+    // Agrège étudiant et bulletin : vit ici, comme le dashboard, plutôt que dans une des deux features.
+    path: '/students/:studentId',
+    name: 'student-detail',
+    component: () => import('../pages/StudentPage.vue'),
+    meta: { title: 'Fiche étudiant', nav: 'students', permission: 'students.view' },
+  },
+  {
     path: '/unauthorized',
     name: 'unauthorized',
     component: () => import('../pages/UnauthorizedPage.vue'),

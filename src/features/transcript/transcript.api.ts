@@ -2,8 +2,8 @@ import { isAxiosError } from 'axios'
 import { apiClient } from '@/shared/api/client'
 import { downloadFile } from '@/shared/api/download'
 import type { Level } from '@/features/academic-year'
-import type { Student } from '@/features/student'
-import type { AnnualResult, AnnualResultsSummary, Transcript } from './transcript.types'
+import type { AnnualResult, Student } from '@/features/student'
+import type { AnnualResultsSummary, Transcript } from './transcript.types'
 
 export async function fetchTranscript(studentId: number): Promise<Transcript> {
   const { data } = await apiClient.get<{ data: Transcript }>(`/students/${studentId}/transcript`)

@@ -7,4 +7,10 @@ export const teachingUnitRoutes: RouteRecordRaw[] = [
     component: () => import('./TeachingUnitListPage.vue'),
     meta: { title: "Unités d'enseignement", permission: 'curriculum.view' },
   },
+  {
+    path: '/subjects/:subjectId',
+    name: 'subject-detail',
+    component: () => import('./SubjectPage.vue'),
+    meta: { title: 'Fiche matière', nav: 'teaching-units', permission: 'curriculum.view' },
+  },
 ]
