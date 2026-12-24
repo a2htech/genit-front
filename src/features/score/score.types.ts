@@ -37,10 +37,41 @@ export interface SubjectEligibleStudent {
   first_name: string
   last_name: string
   class: Level
+  cohort_year: number | null
+  /** Matière acquise une année précédente : la repasser est volontaire, une note vide n'est pas un manque. */
+  acquired_before: boolean
   score: Score | null
 }
 
 export interface SubjectEligibleStudents {
   regularSession: SubjectEligibleStudent[]
   retakeSession: SubjectEligibleStudent[]
+}
+
+/** `entered` compte les absents, `absent` les isole. */
+export interface SessionProgress {
+  expected: number
+  entered: number
+  absent: number
+}
+
+export interface SubjectScoreProgress {
+  subject_id: number
+  name: string
+  class: Level
+  regularSession: SessionProgress
+  retakeSession: SessionProgress
+}
+
+/** `empty` : personne n'est attendu, le cas courant d'un rattrapage sans échec. */
+export type ProgressState = 'none' | 'partial' | 'complete' | 'empty'
+
+export function progressState({ expected, entered }: SessionProgress): ProgressState {
+  if (expected === 0) return 'empty'
+  if (entered === 0) return 'none'
+  return entered < expected ? 'partial' : 'complete'
+}
+
+export function sessionProgress(progress: SubjectScoreProgress, session: ExamSession): SessionProgress {
+  return session === 'normale' ? progress.regularSession : progress.retakeSession
 }

@@ -6,6 +6,7 @@ import {
   fetchCurrentYearRetakeScore,
   fetchEligibleStudents,
   fetchRetakeEligibleStudents,
+  fetchScoreProgress,
   storeScoresForSubject,
   updateScore,
   type StoreScoresPayload,
@@ -33,6 +34,23 @@ export function useRetakeEligibleStudentsQuery(subjectId: Ref<number | null>, na
   })
 }
 
+const scoreProgressKey = ['scores', 'progress'] as const
+
+/** Toujours relu à l'ouverture d'une page : une inscription ou la saisie d'un collègue le change aussi. */
+export function useScoreProgressQuery() {
+  return useQuery({ queryKey: scoreProgressKey, queryFn: fetchScoreProgress, staleTime: 0 })
+}
+
+/** Une note modifiée change la liste de la matière et l'avancement affiché partout. */
+function useInvalidateScores() {
+  const queryClient = useQueryClient()
+  return (subjectId: number | null) =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: eligibleStudentsKey(subjectId) }),
+      queryClient.invalidateQueries({ queryKey: scoreProgressKey }),
+    ])
+}
+
 export interface SaveScoresPayload {
   create: StoreScoresPayload | null
   update: { id: number; score: number | null }[]
@@ -40,22 +58,22 @@ export interface SaveScoresPayload {
 
 /** Créations et corrections dans une seule mutation : un seul rafraîchissement à la fin, sans clignotement. */
 export function useSaveScoresMutation(subjectId: Ref<number | null>) {
-  const queryClient = useQueryClient()
+  const invalidate = useInvalidateScores()
   return useMutation({
     mutationFn: ({ create, update }: SaveScoresPayload) =>
       Promise.all([
         ...(create ? [storeScoresForSubject(create)] : []),
         ...update.map(({ id, score }) => updateScore(id, score)),
       ]),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: eligibleStudentsKey(subjectId.value) }),
+    onSuccess: () => invalidate(subjectId.value),
   })
 }
 
 export function useDeleteScoreMutation(subjectId: Ref<number | null>) {
-  const queryClient = useQueryClient()
+  const invalidate = useInvalidateScores()
   return useMutation({
     mutationFn: (id: number) => deleteScore(id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: eligibleStudentsKey(subjectId.value) }),
+    onSuccess: () => invalidate(subjectId.value),
   })
 }
 
@@ -71,11 +89,12 @@ export function useCurrentYearRetakeScoreQuery(target: Ref<DeliberationTarget | 
 
 export function useDeliberateScoreMutation() {
   const queryClient = useQueryClient()
+  const invalidate = useInvalidateScores()
   return useMutation({
     mutationFn: ({ id, score }: { id: number; score: number }) => deliberateScore(id, score),
     onSuccess: (score) => {
       queryClient.invalidateQueries({ queryKey: currentYearRetakeScoreKey })
-      queryClient.invalidateQueries({ queryKey: eligibleStudentsKey(score.subject_id) })
+      invalidate(score.subject_id)
     },
   })
 }

@@ -8,6 +8,7 @@ import {
   fetchCurrentYearRetakeScore,
   fetchEligibleStudents,
   fetchRetakeEligibleStudents,
+  fetchScoreProgress,
   storeScoresForSubject,
   updateScore,
 } from './score.api'
@@ -37,6 +38,7 @@ testApiCalls([
     BODY.data,
   ],
   ['PUT /scores/4/deliberation {"score":10}', () => deliberateScore(4, 10), BODY.data],
+  ['GET /scores/progress', () => fetchScoreProgress(), BODY.data],
   ['GET /scores/sheet?class=M1', () => downloadScoreSheet('M1')],
   ['GET /scores/sheet?class=M1&subject_id=3', () => downloadScoreSheet('M1', 3)],
 ])
