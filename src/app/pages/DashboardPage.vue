@@ -21,6 +21,7 @@ import { StatTile } from '@/design-system/ui/stat-tile'
 import { LEVELS } from '@/features/academic-year'
 import { usePermissions } from '@/features/auth'
 import { isFullDashboard, useDashboardQuery } from '@/features/dashboard'
+import { ScoreProgressCard } from '@/features/score'
 import { ACADEMIC_STATUS_CODES, ACADEMIC_STATUS_LABELS, ACADEMIC_STATUS_VARIANTS } from '@/features/student'
 import { formatNumber } from '@/shared/utils/format'
 
@@ -76,14 +77,17 @@ const statusSegments = computed(() => {
       </template>
     </div>
 
-    <Card class="mb-6 px-5">
-      <div class="mb-4">
-        <div class="font-heading text-lg font-extrabold">Étudiants par niveau</div>
-        <div class="text-sm text-muted-foreground">Répartition des effectifs sur l'année en cours.</div>
-      </div>
-      <Skeleton v-if="isPending" class="h-31 w-full" />
-      <BarChart v-else :data="studentsByClass" />
-    </Card>
+    <div class="mb-6 grid gap-4.5" :class="can('scores.manage-all') && 'lg:grid-cols-2'">
+      <Card class="px-5">
+        <div class="mb-4">
+          <div class="font-heading text-lg font-extrabold">Étudiants par niveau</div>
+          <div class="text-sm text-muted-foreground">Répartition des effectifs sur l'année en cours.</div>
+        </div>
+        <Skeleton v-if="isPending" class="h-31 w-full" />
+        <BarChart v-else :data="studentsByClass" />
+      </Card>
+      <ScoreProgressCard v-if="can('scores.manage-all')" />
+    </div>
 
     <template v-if="full">
       <div class="mb-6 grid grid-cols-1 gap-4.5 sm:grid-cols-2 lg:grid-cols-5">
