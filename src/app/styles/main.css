@@ -1,43 +1,50 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
-
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'shadcn-vue/tailwind.css';
 
 @custom-variant dark (&:is(.dark *));
+@custom-variant short (@media (max-height: 32rem));
 
+/* Brun, bleu, menthe, mauve. Le rouge ne sert qu'aux alertes, jamais à un petit texte : il s'y lit mal. */
 :root {
-  --background: #fffdf7;
-  --foreground: #000000;
+  --background: #f5f3f6;
+  --foreground: #330f0a;
   --card: #ffffff;
-  --card-foreground: #000000;
+  --card-foreground: #330f0a;
   --popover: #ffffff;
-  --popover-foreground: #000000;
-  --primary: #3b6e91;
+  --popover-foreground: #330f0a;
+  --primary: #1c5d99;
   --primary-foreground: #ffffff;
   --secondary: #ffffff;
-  --secondary-foreground: #000000;
-  --muted: #fffdf7;
-  --muted-foreground: #00000099;
-  --accent: #06b6d4;
-  --accent-foreground: #000000;
-  --destructive: #ef4444;
-  --destructive-foreground: #ffffff;
-  --critical: #991b1b;
+  --secondary-foreground: #330f0a;
+  --muted: #ebe6ec;
+  --muted-foreground: #6c524f;
+  --accent: #87cbac;
+  --accent-foreground: #330f0a;
+  --destructive: #ff312e;
+  --destructive-foreground: #330f0a;
+  --critical: #330f0a;
   --critical-foreground: #ffffff;
-  --success: #22c55e;
-  --success-foreground: #000000;
-  --warning: #facc15;
-  --warning-foreground: #000000;
-  --border: #000000;
-  --input: #000000;
-  --ring: #3b6e91;
+  --success: #1c5d99;
+  --success-foreground: #ffffff;
+  --warning: #af9ab2;
+  --warning-foreground: #330f0a;
+  --border: #330f0a;
+  --input: #330f0a;
+  --ring: #330f0a;
   --radius: 0rem;
 }
 
+@theme {
+  --font-weight-semibold: 550;
+  --font-weight-bold: 650;
+  --font-weight-extrabold: 650;
+  --text-base: 1.0625rem;
+}
+
 @theme inline {
-  --font-sans: 'Inter', sans-serif;
-  --font-heading: 'Space Grotesk', sans-serif;
+  --font-sans: 'Host Grotesk', sans-serif;
+  --font-heading: 'Host Grotesk', sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -69,29 +76,44 @@
   --radius-xl: 0rem;
 }
 
-@utility shadow-brutal-sm {
-  box-shadow: 2px 2px 0 0 var(--border);
+/* Une fiche encadrée. Les listes et les tableaux n'ont qu'un trait en haut et en bas. */
+@utility surface {
+  @apply border-2 border-border bg-card;
 }
 
-@utility shadow-brutal-md {
-  box-shadow: 4px 4px 0 0 var(--border);
+@utility page-title {
+  @apply font-heading text-[clamp(2.4rem,1rem+4.6vw,5rem)] leading-[0.94] font-medium tracking-[-0.036em] text-balance;
 }
 
-@utility shadow-brutal-lg {
-  box-shadow: 6px 6px 0 0 var(--border);
+@utility section-title {
+  @apply font-heading text-[1.6rem] leading-tight font-medium tracking-[-0.045em];
 }
 
-@utility shadow-brutal-xl {
-  box-shadow: 8px 8px 0 0 var(--border);
+@utility back-link {
+  @apply mb-4 inline-flex min-h-6 items-center gap-1.5 font-semibold text-muted-foreground no-underline hover:text-foreground;
 }
 
-@utility shadow-brutal-white-md {
-  box-shadow: 4px 4px 0 0 var(--background);
+/* Note sous la moyenne, absence, étudiant non inscrit. */
+@utility mark-alert {
+  @apply bg-destructive/10 px-1.5 font-semibold inset-ring-2 inset-ring-destructive;
+}
+
+/* Le papier quadrillé du bandeau d'accueil. */
+@utility graph-paper {
+  --line: color-mix(in srgb, var(--primary) 30%, var(--card));
+  background:
+    linear-gradient(var(--line) 1px, transparent 1px) 0 -1px / 2rem 2rem,
+    linear-gradient(90deg, var(--line) 1px, transparent 1px) -1px 0 / 2rem 2rem,
+    color-mix(in srgb, var(--primary) 15%, var(--card));
 }
 
 /* Diagonal hatch instead of a soft pulse: bg-muted ≈ bg-background here, so opacity alone is invisible. */
 @utility skeleton-stripes {
-  background-image: repeating-linear-gradient(45deg, #00000014 0, #00000014 1px, transparent 1px, transparent 8px);
+  background-image: repeating-linear-gradient(
+    45deg,
+    color-mix(in srgb, var(--foreground) 10%, transparent) 0 1px,
+    transparent 1px 8px
+  );
   background-size: 200% 200%;
   animation: skeleton-shift 1.2s linear infinite;
 }
@@ -113,8 +135,17 @@
     @apply border-border outline-ring/50;
   }
 
+  /* Un champ atteint au clavier ne doit pas finir caché sous la barre du bas. */
+  main :is(a, button, input, [tabindex]) {
+    scroll-margin-block: 1.5rem 9rem;
+
+    @variant lg {
+      scroll-margin-bottom: 5rem;
+    }
+  }
+
   body {
-    @apply bg-background font-sans text-foreground;
+    @apply bg-background font-sans text-base tracking-[-0.01em] text-foreground;
   }
 
   button:not(:disabled),
@@ -127,19 +158,10 @@
   }
 
   a:hover {
-    color: var(--accent);
+    color: var(--foreground);
   }
 
   ::placeholder {
-    color: #00000066;
-  }
-}
-
-@layer base {
-  * {
-    @apply border-border outline-ring/50;
-  }
-  body {
-    @apply bg-background text-foreground;
+    color: var(--muted-foreground);
   }
 }

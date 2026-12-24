@@ -32,9 +32,9 @@ function onKeydown(e: KeyboardEvent) {
     :tabindex="interactive ? 0 : undefined"
     :class="
       cn(
-        'border-b-2 border-border transition-colors last:border-b-0 hover:bg-muted has-aria-expanded:bg-muted data-[state=selected]:bg-muted',
+        'border-b border-border/25 last:border-b-0 hover:bg-muted has-aria-expanded:bg-muted data-[state=selected]:bg-muted',
         interactive &&
-          'cursor-pointer outline-none focus-visible:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset',
+          'group/row cursor-pointer outline-none focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-inset',
         props.class,
       )
     "

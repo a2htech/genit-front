@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { ArrowRightIcon, Trash2Icon } from '@lucide/vue'
+import { ArrowRightIcon, PlusIcon, Trash2Icon } from '@lucide/vue'
 import { Alert } from '@/design-system/ui/alert'
 import { Button } from '@/design-system/ui/button'
 import { ConfirmDialog } from '@/design-system/ui/confirm-dialog'
 import { Empty, EmptyDescription, EmptyTitle } from '@/design-system/ui/empty'
+import { PageAction, PageActionButton } from '@/design-system/ui/page-action'
 import { TableRowsSkeleton } from '@/design-system/ui/skeleton'
 import { Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow } from '@/design-system/ui/table'
 import { useContextStore } from '@/features/academic-year'
@@ -51,33 +52,30 @@ async function confirmDelete() {
 
 <template>
   <div>
-    <div class="mb-5 flex flex-wrap items-center justify-between gap-4">
-      <h1 class="font-heading text-2xl font-extrabold">Résultats forcés</h1>
-      <Button v-if="debtLevel" @click="formOpen = true">+ Forcer un échec</Button>
-    </div>
+    <h1 class="mb-5 page-title lg:mb-7">Résultats forcés</h1>
 
-    <Empty v-if="!debtLevel" class="mt-5 border-2 border-border bg-card">
+    <Empty v-if="!debtLevel">
       <EmptyTitle>Aucune dette possible en {{ context.level }}</EmptyTitle>
       <EmptyDescription>
-        Seuls les étudiants de L2, L3 et M2 doivent des matières du niveau en dessous. Changez de niveau dans l'en-tête.
+        Seuls les étudiants de L2, L3 et M2 doivent des matières du niveau en dessous. Changez de niveau dans le menu.
       </EmptyDescription>
     </Empty>
 
     <template v-else>
-      <div class="mb-5 flex flex-col border-2 border-border bg-card shadow-brutal-md md:flex-row">
+      <div class="mb-8 flex flex-col surface xl:flex-row">
         <div
-          class="flex items-center justify-center gap-3 border-b-2 border-border bg-background px-5 py-3.5 md:border-r-2 md:border-b-0"
+          class="flex items-center justify-center gap-4 border-b-2 border-border px-6 py-4 xl:border-r-2 xl:border-b-0"
         >
           <div class="flex flex-col items-center gap-1">
-            <span class="text-[10px] font-bold tracking-wider text-muted-foreground uppercase">Matière</span>
-            <span class="border-2 border-border bg-card px-2.5 py-0.5 font-heading text-lg font-extrabold">
+            <span class="text-sm text-muted-foreground">Matière</span>
+            <span class="border-2 border-border bg-card px-2.5 font-heading text-xl font-bold">
               {{ debtLevel }}
             </span>
           </div>
-          <ArrowRightIcon class="mt-4 size-5 stroke-[2.5]" aria-hidden="true" />
+          <ArrowRightIcon class="mt-5 size-5" aria-hidden="true" />
           <div class="flex flex-col items-center gap-1">
-            <span class="text-[10px] font-bold tracking-wider text-muted-foreground uppercase">Étudiant</span>
-            <span class="border-2 border-border bg-accent px-2.5 py-0.5 font-heading text-lg font-extrabold">
+            <span class="text-sm text-muted-foreground">Étudiant</span>
+            <span class="border-2 border-border bg-accent px-2.5 font-heading text-xl font-bold">
               {{ context.level }}
             </span>
           </div>
@@ -86,16 +84,12 @@ async function confirmDelete() {
           <li
             v-for="(step, i) in steps"
             :key="step.title"
-            class="flex gap-2.5 border-border/15 px-4.5 py-3.5 not-last:border-b md:not-last:border-r md:not-last:border-b-0"
+            class="flex gap-3 border-border/15 px-5 py-4 not-last:border-b md:not-last:border-r md:not-last:border-b-0"
           >
-            <span
-              class="flex size-5.5 shrink-0 items-center justify-center border-2 border-border bg-warning font-heading text-xs font-extrabold"
-            >
-              {{ i + 1 }}
-            </span>
+            <span class="font-heading text-xl leading-tight font-bold">{{ i + 1 }}</span>
             <div>
-              <div class="text-[13px] font-bold">{{ step.title }}</div>
-              <div class="mt-0.5 text-xs font-medium text-muted-foreground">{{ step.text }}</div>
+              <div class="font-bold">{{ step.title }}</div>
+              <div class="mt-0.5 text-muted-foreground">{{ step.text }}</div>
             </div>
           </li>
         </ol>
@@ -121,7 +115,7 @@ async function confirmDelete() {
           />
           <template v-else>
             <TableEmpty v-if="!results?.length" :colspan="4">
-              <div class="text-center text-sm font-semibold text-muted-foreground">
+              <div class="text-center text-muted-foreground">
                 Aucun échec forcé en {{ context.level }} — forcez-en un quand la note d'une matière de
                 {{ debtLevel }} due est introuvable.
               </div>
@@ -141,7 +135,7 @@ async function confirmDelete() {
                   :aria-label="`Supprimer l'échec forcé de ${studentFullName(r.student)}`"
                   @click="pendingDelete = r"
                 >
-                  <Trash2Icon class="size-3.5" aria-hidden="true" />
+                  <Trash2Icon aria-hidden="true" />
                   Supprimer
                 </Button>
               </TableCell>
@@ -149,6 +143,10 @@ async function confirmDelete() {
           </template>
         </TableBody>
       </Table>
+
+      <PageAction>
+        <PageActionButton @click="formOpen = true">Forcer un échec <PlusIcon /></PageActionButton>
+      </PageAction>
 
       <ForcedResultFormModal v-model:open="formOpen" :debt-level="debtLevel" />
     </template>

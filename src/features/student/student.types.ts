@@ -1,3 +1,4 @@
+import type { StatusVariant } from '@/design-system/ui/badge'
 import type { Level } from '@/features/academic-year'
 
 export type Sex = 'M' | 'F'
@@ -12,11 +13,11 @@ export type AcademicStatusCode = 'P' | 'C' | 'R' | 'T'
 
 export const ACADEMIC_STATUS_CODES: AcademicStatusCode[] = ['P', 'C', 'R', 'T']
 
-export const ACADEMIC_STATUS_VARIANTS: Record<AcademicStatusCode, 'success' | 'warning' | 'destructive' | 'accent'> = {
+export const ACADEMIC_STATUS_VARIANTS: Record<AcademicStatusCode, StatusVariant> = {
   P: 'success',
   C: 'warning',
-  R: 'destructive',
-  T: 'accent',
+  R: 'failure',
+  T: 'neutral',
 }
 
 /** Le même code dit comme une décision annuelle : Résultats, Dashboard, bascule d'année. */

@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
-import { CheckIcon, ChevronDownIcon, ChevronRightIcon } from '@lucide/vue'
+import { CheckIcon, ChevronDownIcon, ChevronRightIcon, PlusIcon } from '@lucide/vue'
 import { Alert } from '@/design-system/ui/alert'
-import { Badge } from '@/design-system/ui/badge'
 import { Button } from '@/design-system/ui/button'
 import {
   Combobox,
@@ -17,6 +16,7 @@ import {
   ComboboxViewport,
 } from '@/design-system/ui/combobox'
 import { ConfirmDialog } from '@/design-system/ui/confirm-dialog'
+import { PageAction, PageActionButton } from '@/design-system/ui/page-action'
 import { Skeleton } from '@/design-system/ui/skeleton'
 import { ToggleGroup, ToggleGroupItem } from '@/design-system/ui/toggle-group'
 import { useContextStore } from '@/features/academic-year'
@@ -47,7 +47,7 @@ const deleteMutation = useDeleteSubjectMutation()
 const unitsForSemester = computed(() => (teachingUnits.value ?? []).filter((u) => u.semester === semester.value))
 const allSubjects = computed(() => (teachingUnits.value ?? []).flatMap((u) => u.subjects))
 
-const expandedUnit = reactive<Record<number, boolean>>({})
+const collapsedUnit = reactive<Record<number, boolean>>({})
 
 function availableFor(unitId: number): Subject[] {
   return allSubjects.value.filter((s) => s.teaching_unit_id !== unitId)
@@ -88,92 +88,92 @@ async function confirmDelete() {
 
 <template>
   <div>
-    <div class="mb-5 flex flex-wrap items-center justify-between gap-4">
-      <h1 class="font-heading text-2xl font-extrabold">
-        Unités d'enseignement — {{ context.level }} · Semestre {{ semester }}
-      </h1>
-      <ToggleGroup v-model="semester" type="single" variant="outline">
+    <div class="mb-5 flex flex-wrap items-center justify-between gap-4 lg:mb-7">
+      <h1 class="page-title">Unités d'enseignement</h1>
+      <ToggleGroup v-model="semester" type="single" variant="outline" aria-label="Semestre">
         <ToggleGroupItem v-for="s in semesterOptions" :key="s" :value="s">Semestre {{ s }}</ToggleGroupItem>
       </ToggleGroup>
     </div>
 
     <Alert v-if="errorMessage" variant="destructive" class="mb-4">{{ errorMessage }}</Alert>
 
-    <template v-if="isPending">
-      <div
-        v-for="i in 3"
-        :key="i"
-        class="mb-4.5 flex items-center gap-4 border-2 border-border bg-card px-5 py-4.5 shadow-brutal-md"
-      >
-        <Skeleton class="size-5" />
-        <Skeleton class="h-4 w-27.5" />
-        <Skeleton class="h-4 flex-1" />
-        <Skeleton class="h-4 w-32.5" />
-      </div>
-    </template>
+    <div v-if="isPending" class="grid gap-6 border-y-2 border-border py-5">
+      <Skeleton v-for="i in 3" :key="i" class="h-12" />
+    </div>
 
-    <template v-else>
-      <div
+    <div v-else-if="unitsForSemester.length > 0" class="border-y-2 border-border">
+      <section
         v-for="unit in unitsForSemester"
         :key="unit.id"
-        class="mb-4.5 border-2 border-border bg-card shadow-brutal-md"
+        class="border-b-2 border-border last:border-b-0 lg:grid lg:grid-cols-[17rem_minmax(0,1fr)] xl:grid-cols-[21rem_minmax(0,1fr)]"
       >
-        <div
-          class="flex cursor-pointer items-center gap-4 px-5 py-4.5"
-          @click="expandedUnit[unit.id] = !expandedUnit[unit.id]"
-        >
-          <component :is="expandedUnit[unit.id] ? ChevronDownIcon : ChevronRightIcon" class="size-5 shrink-0" />
-          <div class="w-27.5 font-heading text-sm font-extrabold">{{ unit.code }}</div>
-          <div class="flex-1 text-[15px] font-semibold">{{ unit.name }}</div>
-          <div class="w-32.5 text-right text-sm font-semibold text-muted-foreground">
-            {{ unit.subjects.length }} matière{{ unit.subjects.length > 1 ? 's' : '' }}
-          </div>
-        </div>
+        <h2>
+          <button
+            type="button"
+            class="flex w-full gap-3 py-4 pr-6 text-left ring-ring outline-none ring-inset hover:bg-muted focus-visible:ring-3"
+            :aria-expanded="!collapsedUnit[unit.id]"
+            @click="collapsedUnit[unit.id] = !collapsedUnit[unit.id]"
+          >
+            <component
+              :is="collapsedUnit[unit.id] ? ChevronRightIcon : ChevronDownIcon"
+              class="mt-0.5 size-5 shrink-0"
+              aria-hidden="true"
+            />
+            <span class="grid gap-1.5">
+              <span class="text-muted-foreground">
+                {{ unit.code }} · {{ unit.subjects.length }} matière{{ unit.subjects.length > 1 ? 's' : '' }}
+              </span>
+              <span class="section-title">{{ unit.name }}</span>
+            </span>
+          </button>
+        </h2>
 
-        <div v-if="expandedUnit[unit.id]" class="border-t-2 border-border bg-muted px-5 py-4.5 pl-14">
+        <div v-if="!collapsedUnit[unit.id]">
           <div
             v-for="subject in unit.subjects"
             :key="subject.id"
-            class="flex items-center gap-3 border-b border-border/30 py-2.5 last:border-b-0"
+            class="flex min-h-13 flex-wrap items-center gap-x-6 gap-y-1.5 border-t border-border/25 py-2 max-lg:pl-8 lg:first:border-t-0"
           >
-            <div class="h-5.5 w-1 bg-foreground" />
             <RouterLink
               :to="{ name: 'subject-detail', params: { subjectId: subject.id } }"
-              class="flex-1 text-sm text-foreground no-underline hover:underline"
+              class="basis-full font-semibold text-foreground no-underline hover:underline xl:flex-1 xl:basis-0"
             >
               {{ subject.name }}
             </RouterLink>
-            <div class="w-44 truncate text-xs" :class="subject.teacher ? 'font-semibold' : 'text-muted-foreground'">
+            <span
+              class="min-w-0 flex-1 basis-32 truncate text-muted-foreground xl:flex-none xl:basis-52"
+              :title="teacherLabel(subject)"
+            >
               {{ teacherLabel(subject) }}
-            </div>
-            <Badge variant="accent">{{ subject.credit }} crédits</Badge>
-            <div class="w-28 text-xs text-muted-foreground">{{ subject.hourly_vol }}h</div>
-            <div v-if="canManageSubjects" class="flex gap-1.5">
-              <Button emphasis="compact" size="sm" @click="openSubjectForm(unit.id, subject)">Éditer</Button>
-              <Button variant="destructive" emphasis="compact" size="sm" @click="deleteTarget = subject">Suppr.</Button>
+            </span>
+            <span class="w-20 text-right tabular-nums">{{ subject.credit }} crédits</span>
+            <span class="w-14 text-right tabular-nums">{{ subject.hourly_vol }} h</span>
+            <div v-if="canManageSubjects" class="flex gap-2">
+              <Button variant="outline" emphasis="compact" size="sm" @click="openSubjectForm(unit.id, subject)">
+                Éditer
+              </Button>
+              <Button variant="outline" emphasis="compact" size="sm" @click="deleteTarget = subject">Suppr.</Button>
             </div>
           </div>
-          <div v-if="unit.subjects.length === 0" class="py-2.5 text-sm text-muted-foreground">
+          <p v-if="unit.subjects.length === 0" class="py-4 text-muted-foreground max-lg:pl-8">
             Aucune matière rattachée.
-          </div>
+          </p>
 
-          <div v-if="canManageSubjects" class="mt-3.5 flex flex-wrap items-center gap-2.5">
+          <div
+            v-if="canManageSubjects"
+            class="flex flex-wrap items-center gap-2.5 border-t border-border/25 py-3 max-lg:pl-8"
+          >
             <Combobox
               v-if="availableFor(unit.id).length > 0"
+              class="min-w-0"
               :model-value="null"
               by="id"
               @update:model-value="(v) => attach(unit.id, v as Subject | null)"
             >
               <ComboboxAnchor as-child>
                 <ComboboxTrigger as-child>
-                  <Button
-                    variant="outline"
-                    emphasis="compact"
-                    size="sm"
-                    role="combobox"
-                    class="justify-between gap-2 bg-card"
-                  >
-                    + Rattacher une matière existante…
+                  <Button variant="outline" emphasis="compact" size="sm" role="combobox" class="max-w-full gap-2">
+                    <span class="truncate">+ Rattacher une matière existante…</span>
                     <ChevronDownIcon class="size-4 shrink-0 opacity-50" />
                   </Button>
                 </ComboboxTrigger>
@@ -191,11 +191,19 @@ async function confirmDelete() {
                 </ComboboxViewport>
               </ComboboxList>
             </Combobox>
-            <Button emphasis="compact" size="sm" @click="openSubjectForm(unit.id, null)">+ Nouvelle matière</Button>
+            <Button variant="outline" emphasis="compact" size="sm" @click="openSubjectForm(unit.id, null)">
+              + Nouvelle matière
+            </Button>
           </div>
         </div>
-      </div>
-    </template>
+      </section>
+    </div>
+
+    <PageAction v-if="canManageSubjects && unitsForSemester[0]">
+      <PageActionButton @click="openSubjectForm(unitsForSemester[0].id, null)">
+        Nouvelle matière <PlusIcon />
+      </PageActionButton>
+    </PageAction>
 
     <SubjectFormModal
       v-model:open="formOpen"

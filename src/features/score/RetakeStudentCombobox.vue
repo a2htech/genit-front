@@ -43,7 +43,7 @@ function onSelect(value: unknown) {
       <ComboboxTrigger as-child>
         <button
           type="button"
-          class="flex w-full items-center gap-2 py-1 text-sm font-bold text-muted-foreground hover:text-foreground"
+          class="flex w-full items-center gap-2 py-1 font-semibold text-muted-foreground hover:text-foreground"
         >
           <PlusIcon class="size-4" />
           Ajouter un étudiant au rattrapage
