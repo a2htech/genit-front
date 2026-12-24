@@ -22,3 +22,10 @@ export function formatAcademicYear(year: number): string {
 export function isFailingScore(score: number | null | undefined): boolean {
   return typeof score === 'number' && score < 10
 }
+
+/** Les matières importées sont tout en majuscules, fatigant à lire ; un sigle entre parenthèses les garde. */
+export function formatSubjectName(name: string): string {
+  if (name !== name.toUpperCase()) return name
+  const lower = name.toLowerCase().replace(/\([^)]*\)/g, (acronym) => acronym.toUpperCase())
+  return lower.charAt(0).toUpperCase() + lower.slice(1)
+}
