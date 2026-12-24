@@ -72,6 +72,16 @@ export function progressState({ expected, entered }: SessionProgress): ProgressS
   return entered < expected ? 'partial' : 'complete'
 }
 
+/** Une matière vue dans une session, avec ce qui y est déjà noté. */
+export interface ScoreTask {
+  id: number
+  session: ExamSession
+  level: Level
+  name: string
+  counts: SessionProgress
+  state: ProgressState
+}
+
 export function sessionProgress(progress: SubjectScoreProgress, session: ExamSession): SessionProgress {
   return session === 'normale' ? progress.regularSession : progress.retakeSession
 }
