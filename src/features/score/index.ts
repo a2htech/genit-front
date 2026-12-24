@@ -1,4 +1,5 @@
 export { scoreRoutes } from './score.routes'
 export { default as DeliberateScoreDialog } from './DeliberateScoreDialog.vue'
+export { default as ScoreProgressCard } from './ScoreProgressCard.vue'
 export { isDeliberated } from './score.types'
 export type { DeliberationTarget } from './score.types'
