@@ -1,7 +1,13 @@
 import { apiClient } from '@/shared/api/client'
 import { fetchAllPages, type LaravelPage } from '@/shared/api/pagination'
 import type { Level } from '@/features/academic-year'
-import type { ArchivedStudentFilters, Student, StudentFormValues, StudentUpdatePayload } from './student.types'
+import type {
+  ArchivedStudentFilters,
+  Student,
+  StudentDetail,
+  StudentFormValues,
+  StudentUpdatePayload,
+} from './student.types'
 
 /** `GET /students` n'a pas d'ORDER BY : on fixe l'ordre ici, sinon liste et navigation du bulletin divergent. */
 export async function fetchStudents(level: Level): Promise<Student[]> {
@@ -28,8 +34,8 @@ export async function fetchArchivedStudents(filters: ArchivedStudentFilters): Pr
   return data
 }
 
-export async function fetchStudent(id: number): Promise<Student> {
-  const { data } = await apiClient.get<{ data: Student }>(`/students/${id}`)
+export async function fetchStudent(id: number): Promise<StudentDetail> {
+  const { data } = await apiClient.get<{ data: StudentDetail }>(`/students/${id}`)
   return data.data
 }
 

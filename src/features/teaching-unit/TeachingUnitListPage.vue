@@ -137,7 +137,12 @@ async function confirmDelete() {
             class="flex items-center gap-3 border-b border-border/30 py-2.5 last:border-b-0"
           >
             <div class="h-5.5 w-1 bg-foreground" />
-            <div class="flex-1 text-sm">{{ subject.name }}</div>
+            <RouterLink
+              :to="{ name: 'subject-detail', params: { subjectId: subject.id } }"
+              class="flex-1 text-sm text-foreground no-underline hover:underline"
+            >
+              {{ subject.name }}
+            </RouterLink>
             <div class="w-44 truncate text-xs" :class="subject.teacher ? 'font-semibold' : 'text-muted-foreground'">
               {{ teacherLabel(subject) }}
             </div>

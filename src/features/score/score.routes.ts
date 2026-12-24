@@ -5,6 +5,6 @@ export const scoreRoutes: RouteRecordRaw[] = [
     path: '/scores',
     name: 'scores',
     component: () => import('./ScoreEntryPage.vue'),
-    meta: { permission: 'scores.manage-own' },
+    meta: { title: 'Saisie des notes', permission: 'scores.manage-own' },
   },
 ]

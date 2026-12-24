@@ -5,6 +5,6 @@ export const userRoutes: RouteRecordRaw[] = [
     path: '/users',
     name: 'users',
     component: () => import('./UserListPage.vue'),
-    meta: { permission: 'users.manage' },
+    meta: { title: 'Utilisateurs', permission: 'users.manage' },
   },
 ]

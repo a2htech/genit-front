@@ -1,4 +1,5 @@
 export { transcriptRoutes } from './transcript.routes'
+export { default as TranscriptGrades } from './TranscriptGrades.vue'
 export {
   useAnnualResultsSummaryQuery,
   useCalculateAllAnnualResultsMutation,

@@ -21,7 +21,8 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
 </script>
 
 <template>
-  <ComboboxPortal>
+  <!-- Une liste inline (ex. dans une modale) reste à sa place dans le DOM. -->
+  <ComboboxPortal :disabled="props.position === 'inline'">
     <ComboboxContent
       data-slot="combobox-content"
       v-bind="{ ...$attrs, ...forwarded }"

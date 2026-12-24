@@ -50,8 +50,31 @@ export interface Student {
   state: AcademicStatusCode
   expired: boolean
   registered: boolean
+  archived: boolean
   created_at: string | null
   updated_at: string | null
+}
+
+export interface FailedSubject {
+  id: number
+  name: string
+}
+
+/** Décision annuelle (P/C/R/T) déjà calculée et persistée pour un étudiant, telle que listée par classe. */
+export interface AnnualResult {
+  id: number
+  student_id: number
+  class: string
+  class_year: number
+  status: AcademicStatusCode
+  /** La dette de l'année précédente n'a pas été rattrapée à temps (cumul expiré). */
+  expired: boolean
+  failed_subjects: FailedSubject[]
+}
+
+/** `GET /students/{id}` : archivé ou d'une autre année compris, avec une décision par année passée, non triées. */
+export interface StudentDetail extends Student {
+  annual_results: AnnualResult[]
 }
 
 /** Un étudiant est toujours créé en L1 ; class/class_year/state sont système, jamais saisis ici. */

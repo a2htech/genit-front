@@ -1,4 +1,4 @@
-import { type Ref, computed } from 'vue'
+import { type MaybeRefOrGetter, type Ref, computed, toValue } from 'vue'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { promiseTimeout } from '@vueuse/core'
 import { useContextStore, type Level } from '@/features/academic-year'
@@ -16,13 +16,18 @@ function transcriptKey(studentId: number | null) {
   return ['transcript', studentId] as const
 }
 
-/** Le niveau courant de l'étudiant est toujours celui du contexte (la recherche ne liste que ce niveau-là). */
-export function useTranscriptQuery(studentId: Ref<number | null>, levelView: Ref<Level | null>) {
+/** `currentLevel` : niveau courant de l'étudiant ; par défaut celui du contexte, d'où vient la liste du bulletin. */
+export function useTranscriptQuery(
+  studentId: Ref<number | null>,
+  levelView: Ref<Level | null>,
+  currentLevel?: MaybeRefOrGetter<Level | null>,
+) {
   const context = useContextStore()
+  const studentLevel = computed(() => (currentLevel === undefined ? context.level : toValue(currentLevel)))
   return useQuery({
     queryKey: computed(() => [...transcriptKey(studentId.value), levelView.value]),
     queryFn: () =>
-      levelView.value === context.level
+      levelView.value === studentLevel.value
         ? fetchTranscript(studentId.value!)
         : fetchTranscriptForClass(studentId.value!, levelView.value!),
     enabled: computed(() => studentId.value !== null && levelView.value !== null),
