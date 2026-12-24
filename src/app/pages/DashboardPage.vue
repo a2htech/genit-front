@@ -1,27 +1,15 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import {
-  AlertTriangleIcon,
-  ClipboardCheckIcon,
-  HourglassIcon,
-  InfoIcon,
-  LayersIcon,
-  NotebookTextIcon,
-  RotateCcwIcon,
-  TrendingUpIcon,
-  UsersIcon,
-} from '@lucide/vue'
+import { computed, ref } from 'vue'
+import { ArrowRightIcon, HexagonIcon, InfoIcon } from '@lucide/vue'
 import { Alert, AlertDescription, AlertTitle } from '@/design-system/ui/alert'
-import { Badge } from '@/design-system/ui/badge'
-import { Button } from '@/design-system/ui/button'
-import { Card } from '@/design-system/ui/card'
 import { BarChart, StackedBar } from '@/design-system/ui/chart'
-import { Skeleton, StatCardSkeleton } from '@/design-system/ui/skeleton'
+import { PageAction, PageActionButton } from '@/design-system/ui/page-action'
+import { Skeleton } from '@/design-system/ui/skeleton'
 import { StatTile } from '@/design-system/ui/stat-tile'
 import { LEVELS } from '@/features/academic-year'
 import { usePermissions } from '@/features/auth'
 import { isFullDashboard, useDashboardQuery } from '@/features/dashboard'
-import { ScoreProgressCard } from '@/features/score'
+import { ScoreCubes, ScoreTaskList, SessionToggle, useScoreTasks, type ExamSession } from '@/features/score'
 import { ACADEMIC_STATUS_CODES, ACADEMIC_STATUS_LABELS, ACADEMIC_STATUS_VARIANTS } from '@/features/student'
 import { formatNumber } from '@/shared/utils/format'
 
@@ -30,10 +18,25 @@ const { can, hasAccess } = usePermissions()
 
 const full = computed(() => (data.value && isFullDashboard(data.value) ? data.value : null))
 
-const averageScore = computed(() => full.value?.scores.averageScore ?? null)
+const canScoreAll = computed(() => can('scores.manage-all'))
+const session = ref<ExamSession>('normale')
+const { tasks, isPending: tasksPending } = useScoreTasks(session)
+const emptyCount = computed(() => tasks.value.filter((task) => task.state === 'none').length)
+const partialCount = computed(() => tasks.value.length - emptyCount.value)
+
+const title = computed(() => {
+  if (!canScoreAll.value) return 'Tableau de\u00a0bord'
+  if (tasksPending.value) return 'Matières à noter'
+  if (tasks.value.length === 0) return 'Tout est noté'
+  return `${tasks.value.length}\u00a0matière${tasks.value.length > 1 ? 's' : ''} à noter`
+})
 
 const studentsByClass = computed(() =>
   LEVELS.map((level) => ({ label: level.value, value: data.value?.students.byClass[level.value] ?? 0 })),
+)
+
+const averageScore = computed(() =>
+  full.value?.scores.averageScore?.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
 )
 
 const statusSegments = computed(() => {
@@ -46,18 +49,58 @@ const statusSegments = computed(() => {
     variant: ACADEMIC_STATUS_VARIANTS[code],
   }))
 })
+
+const counters = computed(() => {
+  if (!data.value) return []
+  const { teachingUnits, subjects: subjectCount } = data.value.catalog
+  const catalog = [
+    { label: "Unités d'enseignement", value: formatNumber(teachingUnits) },
+    { label: 'Matières', value: formatNumber(subjectCount) },
+  ]
+  if (!full.value) return catalog
+  const { scores, annualResults } = full.value
+  return [
+    ...catalog,
+    { label: 'Notes saisies', value: formatNumber(scores.totalEntered) },
+    { label: 'Redoublement', value: `${Math.round(scores.retakeRate * 100)} %` },
+    { label: 'Résultats calculés', value: formatNumber(annualResults.calculated) },
+    { label: 'Résultats à calculer', value: formatNumber(annualResults.pending) },
+    { label: 'Cumuls expirés', value: formatNumber(annualResults.expiredCumul) },
+  ]
+})
 </script>
 
 <template>
   <div>
-    <div class="mb-7 flex flex-wrap items-center justify-center gap-2.5">
-      <h1 class="text-center font-heading text-2xl font-extrabold">Tableau de bord</h1>
-      <Badge v-if="data?.academicYear" variant="outline"
-        >Année {{ data.academicYear.year - 1 }}-{{ data.academicYear.year }}</Badge
-      >
-    </div>
+    <!-- Sur toute la largeur de l'écran : le cadre de la page coupe ce qui dépasse. -->
+    <section class="-mx-[50vw] -mt-5 mb-7 border-b-2 border-border px-[50vw] graph-paper lg:-mt-9 lg:mb-9">
+      <div class="flex items-end justify-between gap-8 pt-7 pb-6 lg:pt-13 lg:pb-10">
+        <div class="max-sm:w-full">
+          <h1
+            class="max-w-[9ch] font-heading text-[clamp(3.2rem,2.2rem+6.4vw,7.75rem)] leading-[0.9] font-medium tracking-[-0.038em]"
+          >
+            {{ title }}
+          </h1>
+          <div v-if="canScoreAll" class="mt-6 grid gap-4 lg:mt-9 lg:gap-5">
+            <div
+              v-if="tasksPending || tasks.length > 0"
+              class="flex min-h-7 flex-wrap gap-x-7 gap-y-2 font-medium lg:text-lg"
+            >
+              <p v-if="emptyCount > 0" class="flex items-center gap-2.5">
+                <HexagonIcon class="size-5 fill-destructive" aria-hidden="true" /> {{ emptyCount }} sans note
+              </p>
+              <p v-if="partialCount > 0" class="flex items-center gap-2.5">
+                <HexagonIcon class="size-5 fill-warning" aria-hidden="true" /> {{ partialCount }} à terminer
+              </p>
+            </div>
+            <SessionToggle v-model="session" class="justify-self-start" />
+          </div>
+        </div>
+        <ScoreCubes v-if="tasks.length > 0" :tasks="tasks" />
+      </div>
+    </section>
 
-    <Alert v-if="!hasAccess" class="mb-6">
+    <Alert v-if="!hasAccess" class="mb-9">
       <InfoIcon aria-hidden="true" />
       <AlertTitle>Votre compte n'a pas encore d'accès</AlertTitle>
       <AlertDescription>
@@ -66,83 +109,38 @@ const statusSegments = computed(() => {
       </AlertDescription>
     </Alert>
 
-    <div class="mb-6 grid grid-cols-1 gap-4.5 sm:grid-cols-3">
-      <template v-if="isPending">
-        <StatCardSkeleton label="Étudiants" />
-        <StatCardSkeleton label="Unités d'enseignement" />
-        <StatCardSkeleton label="Matières" />
-      </template>
-      <template v-else-if="data">
-        <StatTile label="Étudiants" :value="formatNumber(data.students.total)" :icon="UsersIcon" />
-        <StatTile label="Unités d'enseignement" :value="formatNumber(data.catalog.teachingUnits)" :icon="LayersIcon" />
-        <StatTile label="Matières" :value="formatNumber(data.catalog.subjects)" :icon="NotebookTextIcon" />
-      </template>
-    </div>
+    <ScoreTaskList v-if="canScoreAll" :tasks="tasks" :pending="tasksPending" class="mb-9 lg:mb-13" />
 
-    <div class="mb-6 grid gap-4.5" :class="can('scores.manage-all') && 'lg:grid-cols-2'">
-      <Card class="px-5">
-        <div class="mb-4">
-          <div class="font-heading text-lg font-extrabold">Étudiants par niveau</div>
-          <div class="text-sm text-muted-foreground">Répartition des effectifs sur l'année en cours.</div>
+    <Skeleton v-if="isPending" class="h-72" />
+    <template v-else-if="data">
+      <dl
+        class="grid divide-y-2 divide-border border-y-2 border-border *:py-5 xl:divide-x-2 xl:divide-y-0 xl:*:px-8 xl:*:first:pl-0 xl:*:last:pr-0"
+        :class="full && 'xl:grid-cols-[1.1fr_0.8fr_1.5fr]'"
+      >
+        <StatTile label="Étudiants" :value="formatNumber(data.students.total)">
+          <BarChart :data="studentsByClass" />
+        </StatTile>
+        <StatTile v-if="full" label="Moyenne générale" :value="averageScore ?? '—'" unit="/ 20" />
+        <StatTile v-if="full" label="Décisions de fin d'année">
+          <StackedBar :segments="statusSegments" />
+        </StatTile>
+      </dl>
+      <dl class="mt-6 grid gap-x-12 sm:grid-cols-2 lg:grid-cols-3">
+        <div
+          v-for="counter in counters"
+          :key="counter.label"
+          class="flex justify-between gap-4 border-b border-border/25 py-3"
+        >
+          <dt class="text-muted-foreground">{{ counter.label }}</dt>
+          <dd class="font-semibold tabular-nums">{{ counter.value }}</dd>
         </div>
-        <Skeleton v-if="isPending" class="h-31 w-full" />
-        <BarChart v-else :data="studentsByClass" />
-      </Card>
-      <ScoreProgressCard v-if="can('scores.manage-all')" />
-    </div>
-
-    <template v-if="full">
-      <div class="mb-6 grid grid-cols-1 gap-4.5 sm:grid-cols-2 lg:grid-cols-5">
-        <StatTile label="Notes saisies" :value="formatNumber(full.scores.totalEntered)" :icon="ClipboardCheckIcon" />
-        <StatTile
-          label="Moyenne générale"
-          :value="averageScore === null ? '—' : `${averageScore.toFixed(1)}/20`"
-          :icon="TrendingUpIcon"
-          :progress="averageScore === null ? undefined : (averageScore / 20) * 100"
-        />
-        <StatTile
-          label="Taux de redoublement"
-          :value="`${Math.round(full.scores.retakeRate * 100)}%`"
-          :icon="RotateCcwIcon"
-          :progress="full.scores.retakeRate * 100"
-        />
-        <StatTile
-          label="Résultats en attente"
-          :value="formatNumber(full.annualResults.pending)"
-          :icon="HourglassIcon"
-          :variant="full.annualResults.pending > 0 ? 'warning' : 'default'"
-          :hint="full.annualResults.pending > 0 ? 'à calculer' : 'à jour'"
-        />
-        <StatTile
-          label="Cumuls expirés"
-          :value="formatNumber(full.annualResults.expiredCumul)"
-          :icon="AlertTriangleIcon"
-          variant="warning"
-          :hint="full.annualResults.expiredCumul > 0 ? 'à régulariser' : undefined"
-        />
-      </div>
-
-      <Card class="mb-7 px-5">
-        <div class="mb-4">
-          <div class="font-heading text-lg font-extrabold">Résultats annuels par statut</div>
-          <div class="text-sm text-muted-foreground">
-            {{ formatNumber(full.annualResults.calculated) }} résultats calculés.
-          </div>
-        </div>
-        <StackedBar :segments="statusSegments" />
-      </Card>
+      </dl>
     </template>
 
-    <div class="flex flex-wrap gap-3.5">
-      <Button v-if="can('scores.manage-own')" variant="secondary" as-child>
-        <RouterLink :to="{ name: 'scores' }">Saisir des notes</RouterLink>
-      </Button>
-      <Button v-if="can('students.view')" variant="secondary" as-child>
-        <RouterLink :to="{ name: 'students' }">Gérer les étudiants</RouterLink>
-      </Button>
-      <Button v-if="can('results.view')" variant="secondary" as-child>
-        <RouterLink :to="{ name: 'decisions' }">Voir les résultats</RouterLink>
-      </Button>
-    </div>
+    <PageAction v-if="can('scores.manage-own')">
+      <PageActionButton as-child>
+        <RouterLink :to="{ name: 'scores' }" class="no-underline">Saisir des notes <ArrowRightIcon /></RouterLink>
+      </PageActionButton>
+    </PageAction>
   </div>
 </template>
