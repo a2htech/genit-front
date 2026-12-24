@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { Card } from '@/design-system/ui/card'
 import { Skeleton } from '@/design-system/ui/skeleton'
 import { ToggleGroup, ToggleGroupItem } from '@/design-system/ui/toggle-group'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/design-system/ui/tooltip'
 import { LEVELS, useContextStore, type Level } from '@/features/academic-year'
 import { formatSubjectName } from '@/shared/utils/format'
 import { useScoreProgressQuery } from './score.queries'
@@ -30,7 +31,8 @@ const cells = computed(() =>
       id: subject.subject_id,
       level: subject.class,
       state,
-      label: `${formatSubjectName(subject.name)} : ${STATES[state].label}${count}`,
+      name: formatSubjectName(subject.name),
+      status: `${STATES[state].label}${count}`,
     }
   }),
 )
@@ -74,23 +76,33 @@ function open(level: Level, subjectId: number) {
 
     <Skeleton v-if="isPending" class="h-31 w-full" />
     <template v-else>
-      <div class="flex flex-col gap-1.5">
-        <div v-for="row in rows" :key="row.level" class="flex items-start gap-3">
-          <span class="w-6 shrink-0 font-heading text-sm leading-5 font-extrabold">{{ row.level }}</span>
-          <ul class="flex flex-wrap gap-1">
-            <li v-for="cell in row.cells" :key="cell.id" class="flex">
-              <button
-                type="button"
-                class="size-5 border-2 outline-none hover:ring-2 hover:ring-foreground focus-visible:ring-3 focus-visible:ring-ring"
-                :class="STATES[cell.state].class"
-                :title="cell.label"
-                :aria-label="cell.label"
-                @click="open(row.level, cell.id)"
-              />
-            </li>
-          </ul>
+      <!-- Sans survol de la bulle : elle masquerait les carrés voisins. -->
+      <TooltipProvider disable-hoverable-content>
+        <div class="flex flex-col gap-1.5">
+          <div v-for="row in rows" :key="row.level" class="flex items-start gap-3">
+            <span class="w-6 shrink-0 font-heading text-sm leading-5 font-extrabold">{{ row.level }}</span>
+            <ul class="flex flex-wrap gap-1">
+              <li v-for="cell in row.cells" :key="cell.id" class="flex">
+                <Tooltip>
+                  <TooltipTrigger as-child>
+                    <button
+                      type="button"
+                      class="size-5 border-2 outline-none hover:ring-2 hover:ring-foreground focus-visible:ring-3 focus-visible:ring-ring"
+                      :class="STATES[cell.state].class"
+                      :aria-label="`${cell.name} : ${cell.status}`"
+                      @click="open(row.level, cell.id)"
+                    />
+                  </TooltipTrigger>
+                  <TooltipContent :side-offset="6" class="flex-col items-start gap-0">
+                    <span class="text-sm font-bold">{{ cell.name }}</span>
+                    <span>{{ cell.status }}</span>
+                  </TooltipContent>
+                </Tooltip>
+              </li>
+            </ul>
+          </div>
         </div>
-      </div>
+      </TooltipProvider>
       <ul class="flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold">
         <li v-for="{ state, count } in legend" :key="state" class="flex items-center gap-1.5">
           <span class="size-3 border-2" :class="STATES[state].class" aria-hidden="true" />
