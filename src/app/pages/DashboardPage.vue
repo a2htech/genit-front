@@ -52,7 +52,9 @@ const statusSegments = computed(() => {
   <div>
     <div class="mb-7 flex flex-wrap items-center justify-center gap-2.5">
       <h1 class="text-center font-heading text-2xl font-extrabold">Tableau de bord</h1>
-      <Badge v-if="data?.academicYear" variant="outline">Année {{ data.academicYear.year }}</Badge>
+      <Badge v-if="data?.academicYear" variant="outline"
+        >Année {{ data.academicYear.year - 1 }}-{{ data.academicYear.year }}</Badge
+      >
     </div>
 
     <Alert v-if="!hasAccess" class="mb-6">
