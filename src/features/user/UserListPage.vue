@@ -6,7 +6,7 @@ import { Button } from '@/design-system/ui/button'
 import { Checkbox } from '@/design-system/ui/checkbox'
 import { ConfirmDialog } from '@/design-system/ui/confirm-dialog'
 import { Empty, EmptyDescription, EmptyTitle } from '@/design-system/ui/empty'
-import { Input } from '@/design-system/ui/input'
+import { SearchField } from '@/design-system/ui/search-field'
 import { Skeleton } from '@/design-system/ui/skeleton'
 import { ToggleGroup, ToggleGroupItem } from '@/design-system/ui/toggle-group'
 import { LEVELS, useContextStore, type Level } from '@/features/academic-year'
@@ -101,21 +101,16 @@ async function save() {
 
 <template>
   <div>
-    <h1 class="mb-1.5 font-heading text-2xl font-extrabold">Utilisateurs</h1>
-    <p class="mb-5 text-sm text-muted-foreground">
+    <h1 class="mb-3 page-title">Utilisateurs</h1>
+    <p class="mb-6 text-muted-foreground lg:mb-8">
       Les rôles se gèrent dans Clerk : un changement apparaît ici à la prochaine connexion de la personne.
     </p>
 
-    <div class="flex flex-wrap items-start gap-5">
-      <aside class="w-full border-2 border-border bg-card shadow-brutal-md md:w-80">
-        <div class="space-y-2.5 border-b-2 border-border p-3">
-          <Input
-            v-model="search"
-            type="search"
-            placeholder="Rechercher par e-mail…"
-            aria-label="Rechercher par e-mail"
-          />
-          <label class="flex items-center gap-2 text-xs font-semibold">
+    <div class="flex flex-wrap items-start gap-8">
+      <aside class="w-full surface md:w-80">
+        <div class="space-y-3 border-b-2 border-border p-4">
+          <SearchField v-model="search" label="Rechercher par e-mail" />
+          <label class="flex items-center gap-2 text-sm font-semibold">
             <Checkbox v-model="teachersOnly" />
             Enseignants et coordinateurs seulement
           </label>
@@ -124,21 +119,21 @@ async function save() {
         <div v-if="isPending" class="space-y-3 p-3.5">
           <Skeleton v-for="i in 5" :key="i" class="h-9 w-full" />
         </div>
-        <p v-else-if="filteredUsers.length === 0" class="p-3.5 text-sm text-muted-foreground">
+        <p v-else-if="filteredUsers.length === 0" class="p-4 text-muted-foreground">
           Aucun utilisateur ne correspond à cette recherche.
         </p>
         <ul v-else>
           <li v-for="u in filteredUsers" :key="u.clerk_id" class="border-b border-border/15 last:border-b-0">
             <button
               type="button"
-              class="flex w-full items-center justify-between gap-3 px-3.5 py-3 text-left transition-colors"
+              class="flex w-full items-center justify-between gap-3 px-4 py-3 text-left ring-ring outline-none ring-inset focus-visible:ring-3"
               :class="u.clerk_id === selectedId ? 'bg-accent' : 'hover:bg-muted'"
               :aria-current="u.clerk_id === selectedId"
               @click="selectUser(u.clerk_id)"
             >
               <span class="min-w-0">
-                <span class="block truncate text-sm font-semibold">{{ u.email ?? u.clerk_id }}</span>
-                <span class="text-xs text-foreground/70">{{ ROLE_LABELS[u.role] }}</span>
+                <span class="block truncate font-semibold">{{ u.email ?? u.clerk_id }}</span>
+                <span class="text-sm">{{ ROLE_LABELS[u.role] }}</span>
               </span>
               <Badge v-if="canTeach(u)">{{ u.subjects.length }}</Badge>
             </button>
@@ -147,23 +142,23 @@ async function save() {
       </aside>
 
       <section class="min-w-0 flex-[999_1_560px]">
-        <Empty v-if="!selectedUser" class="border-2 border-border bg-card">
+        <Empty v-if="!selectedUser">
           <EmptyTitle>Aucun utilisateur sélectionné</EmptyTitle>
           <EmptyDescription>Choisissez un enseignant à gauche pour gérer ses matières.</EmptyDescription>
         </Empty>
 
-        <Empty v-else-if="!canTeach(selectedUser)" class="border-2 border-border bg-card">
+        <Empty v-else-if="!canTeach(selectedUser)">
           <EmptyTitle>{{ selectedUser.email }} — {{ ROLE_LABELS[selectedUser.role] }}</EmptyTitle>
           <EmptyDescription>
             Seuls les enseignants et les coordinateurs reçoivent des matières. Le rôle se change dans Clerk.
           </EmptyDescription>
         </Empty>
 
-        <div v-else class="border-2 border-border bg-card shadow-brutal-md">
+        <div v-else class="surface">
           <div class="flex flex-wrap items-center justify-between gap-3 border-b-2 border-border px-5 py-4">
             <div>
-              <h2 class="mb-1 font-heading text-lg font-extrabold">{{ selectedUser.email }}</h2>
-              <div class="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
+              <h2 class="mb-1.5 section-title">{{ selectedUser.email }}</h2>
+              <div class="flex flex-wrap items-center gap-2 text-muted-foreground">
                 <Badge>{{ ROLE_LABELS[selectedUser.role] }}</Badge>
                 {{ draft.length }} matière{{ draft.length > 1 ? 's' : '' }}, tous niveaux confondus
               </div>
@@ -171,8 +166,8 @@ async function save() {
             <ToggleGroup
               :model-value="level"
               type="single"
-              variant="segmented"
-              size="sm"
+              variant="outline"
+              aria-label="Niveau des matières"
               @update:model-value="(v) => v && (level = v as Level)"
             >
               <ToggleGroupItem v-for="l in LEVELS" :key="l.value" :value="l.value">{{ l.value }}</ToggleGroupItem>
@@ -185,25 +180,22 @@ async function save() {
             <template v-if="unitsPending">
               <Skeleton v-for="i in 4" :key="i" class="mt-4 h-9 w-full" />
             </template>
-            <p v-else-if="units.length === 0" class="py-4 text-sm text-muted-foreground">Aucune UE en {{ level }}.</p>
+            <p v-else-if="units.length === 0" class="py-4 text-muted-foreground">Aucune UE en {{ level }}.</p>
             <template v-for="unit in units" v-else :key="unit.id">
-              <div class="border-b-2 border-border pt-4 pb-1 text-sm">
-                <span class="text-xs font-bold text-muted-foreground">S{{ unit.semester }}</span> ·
-                <span class="font-heading font-extrabold">{{ unit.code }}</span> ·
-                <span class="font-semibold">{{ unit.name }}</span>
+              <div class="border-b-2 border-border pt-5 pb-1.5">
+                <span class="text-muted-foreground">S{{ unit.semester }} · {{ unit.code }}</span> ·
+                <span class="font-bold">{{ unit.name }}</span>
               </div>
-              <p v-if="unit.rows.length === 0" class="py-2.5 pl-3 text-sm text-muted-foreground">
-                Aucune matière rattachée.
-              </p>
+              <p v-if="unit.rows.length === 0" class="py-2.5 text-muted-foreground">Aucune matière rattachée.</p>
               <label
                 v-for="row in unit.rows"
                 :key="row.subject.id"
-                class="flex cursor-pointer items-center gap-3 border-b border-border/15 py-2.5 pl-3"
+                class="flex min-h-11 cursor-pointer items-center gap-3 border-b border-border/15 py-2"
               >
                 <Checkbox :model-value="row.checked" @update:model-value="(v) => toggle(row.subject.id, v === true)" />
-                <span class="flex-1 text-sm">{{ row.subject.name }}</span>
+                <span class="flex-1">{{ row.subject.name }}</span>
                 <Badge v-if="row.holder?.warning" variant="warning">{{ row.holder.label }}</Badge>
-                <span v-else-if="row.holder" class="text-xs text-muted-foreground">{{ row.holder.label }}</span>
+                <span v-else-if="row.holder" class="text-muted-foreground">{{ row.holder.label }}</span>
               </label>
             </template>
           </div>
@@ -212,7 +204,7 @@ async function save() {
             v-if="isDirty"
             class="flex flex-wrap items-center justify-between gap-3 border-t-2 border-border bg-warning px-5 py-3"
           >
-            <span class="text-sm font-bold">Modifications non enregistrées</span>
+            <span class="font-bold">Modifications non enregistrées</span>
             <div class="flex gap-2">
               <Button variant="outline" emphasis="compact" @click="resetDraft">Annuler</Button>
               <Button emphasis="compact" :disabled="assignMutation.isPending.value" @click="save">

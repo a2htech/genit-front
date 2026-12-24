@@ -16,11 +16,11 @@ async function logout() {
 
 <template>
   <div class="mx-auto flex min-h-screen max-w-md items-center px-6">
-    <Empty class="w-full shadow-brutal-lg">
+    <Empty class="w-full surface border-solid">
       <EmptyHeader>
         <EmptyMedia
           variant="icon"
-          class="size-14 bg-destructive/10 text-destructive [&_svg:not([class*=size-])]:size-7"
+          class="size-14 border-2 border-destructive bg-destructive/10 text-foreground [&_svg:not([class*=size-])]:size-7"
         >
           <ShieldOffIcon />
         </EmptyMedia>
@@ -28,7 +28,7 @@ async function logout() {
         <EmptyDescription> Vous n'avez pas les droits nécessaires pour accéder à cette ressource. </EmptyDescription>
       </EmptyHeader>
       <EmptyContent>
-        <div class="flex gap-2.5">
+        <div class="flex flex-wrap justify-center gap-2.5">
           <Button as-child>
             <RouterLink :to="{ name: 'dashboard' }">Retour à l'accueil</RouterLink>
           </Button>

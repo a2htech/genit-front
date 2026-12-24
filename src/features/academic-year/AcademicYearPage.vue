@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { useRouter } from 'vue-router'
 import { Alert } from '@/design-system/ui/alert'
+import { type StatusVariant } from '@/design-system/ui/badge'
 import { Button } from '@/design-system/ui/button'
 import { Card } from '@/design-system/ui/card'
+import { StackedBar } from '@/design-system/ui/chart'
 import {
   Dialog,
   DialogContent,
@@ -15,7 +16,12 @@ import {
 import { Field, FieldLabel } from '@/design-system/ui/field'
 import { Input } from '@/design-system/ui/input'
 import { Skeleton } from '@/design-system/ui/skeleton'
-import { ACADEMIC_STATUS_CODES, ACADEMIC_STATUS_LABELS, type AcademicStatusCode } from '@/features/student'
+import {
+  ACADEMIC_STATUS_CODES,
+  ACADEMIC_STATUS_LABELS,
+  ACADEMIC_STATUS_VARIANTS,
+  type AcademicStatusCode,
+} from '@/features/student'
 import {
   isDecisionApplicable,
   useAnnualResultsSummaryQuery,
@@ -24,10 +30,9 @@ import {
 } from '@/features/transcript'
 import { apiErrorMessage } from '@/shared/api/errors'
 import { useCurrentAcademicYearQuery, useRolloverAcademicYearMutation } from './academic-year.queries'
-import { LEVELS, type Level } from './academic-year.types'
+import { LEVELS } from './academic-year.types'
 import { useContextStore } from './context.store'
 
-const router = useRouter()
 const context = useContextStore()
 
 const { data: currentYear, isPending } = useCurrentAcademicYearQuery()
@@ -58,16 +63,9 @@ const { data: summary, isPending: summaryPending } = useAnnualResultsSummaryQuer
 
 type SummaryKey = AcademicStatusCode | 'expired'
 
-const SUMMARY_COLOR_CLASS: Record<SummaryKey, string> = {
-  P: 'bg-success',
-  C: 'bg-warning',
-  R: 'bg-destructive',
-  T: 'bg-accent',
-  expired: 'bg-critical',
-}
-
-// Même mot que la liste de la page Résultats.
+// Même mot et même couleur que la liste de la page Résultats.
 const SUMMARY_LABELS: Record<SummaryKey, string> = { ...ACADEMIC_STATUS_LABELS, expired: 'Non autorisé(e)' }
+const SUMMARY_VARIANTS: Record<SummaryKey, StatusVariant> = { ...ACADEMIC_STATUS_VARIANTS, expired: 'alert' }
 
 const summaryRows = computed(() =>
   LEVELS.map(({ value: level }) => {
@@ -80,9 +78,8 @@ const summaryRows = computed(() =>
     const segments = keys.map((key) => ({
       key,
       label: SUMMARY_LABELS[key],
-      count: counts[key],
-      percent: total > 0 ? (counts[key] / total) * 100 : 0,
-      colorClass: SUMMARY_COLOR_CLASS[key],
+      value: counts[key],
+      variant: SUMMARY_VARIANTS[key],
     }))
     return { level, total, segments }
   }),
@@ -90,11 +87,6 @@ const summaryRows = computed(() =>
 
 // Après une bascule, personne n'est inscrit : la liste des manquants est vide mais le back refuse (409).
 const hasNoDecision = computed(() => summaryRows.value.every((row) => row.total === 0))
-
-function openDecisions(level: Level) {
-  context.setLevel(level)
-  router.push({ name: 'decisions' })
-}
 
 const nextYear = computed(() => (currentYear.value ? currentYear.value.year + 1 : null))
 
@@ -124,13 +116,13 @@ async function confirmSwitch() {
 
 <template>
   <div>
-    <h1 class="mb-5 font-heading text-2xl font-extrabold">Année universitaire</h1>
+    <h1 class="mb-6 page-title lg:mb-8">Année universitaire</h1>
 
-    <Card class="mb-6 flex-row flex-wrap items-center justify-between gap-4 px-5">
+    <Card class="mb-10 flex-row flex-wrap items-center justify-between gap-4 px-5">
       <div>
-        <div class="text-xs font-bold tracking-wide text-muted-foreground uppercase">Année active</div>
+        <div class="text-muted-foreground">Année active</div>
         <Skeleton v-if="isPending" class="mt-1 h-8 w-20" />
-        <div v-else class="font-heading text-2xl font-extrabold">{{ currentYear?.year }}</div>
+        <div v-else class="font-heading text-4xl font-bold tracking-tight">{{ currentYear?.year }}</div>
       </div>
       <Skeleton v-if="missingPending || summaryPending" class="h-11 w-96" />
       <div v-else>
@@ -140,17 +132,18 @@ async function confirmSwitch() {
           </Button>
           <Button
             variant="destructive"
+            class="h-auto min-h-11 shrink whitespace-normal"
             :disabled="isPending || hasMissingResults || hasNoDecision"
             @click="openSwitchConfirm"
           >
             Basculer vers l'année suivante
           </Button>
         </div>
-        <p v-if="hasMissingResults" class="mt-2 max-w-sm text-xs font-semibold text-muted-foreground">
+        <p v-if="hasMissingResults" class="mt-3 max-w-md text-muted-foreground">
           {{ missingCount }} étudiant{{ missingCount > 1 ? 's' : '' }} sans décision : la bascule reste bloquée tant que
           leurs résultats ne sont pas calculés.
         </p>
-        <p v-else-if="hasNoDecision" class="mt-2 max-w-sm text-xs font-semibold text-muted-foreground">
+        <p v-else-if="hasNoDecision" class="mt-3 max-w-md text-muted-foreground">
           Aucune décision calculée cette année : la bascule reste bloquée.
         </p>
       </div>
@@ -161,53 +154,27 @@ async function confirmSwitch() {
       Le calcul se poursuit en arrière-plan : rechargez la page dans un moment pour voir les décisions.
     </Alert>
 
-    <h2 class="mb-3 font-heading text-lg font-extrabold">Résumé des décisions</h2>
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+    <h2 class="mb-4 section-title">Résumé des décisions</h2>
+    <div class="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
       <template v-if="summaryPending">
-        <Skeleton v-for="n in 5" :key="n" class="h-44 w-full" />
+        <Skeleton v-for="n in 5" :key="n" class="h-64" />
       </template>
-      <button
+      <RouterLink
         v-for="row in summaryRows"
         v-else
         :key="row.level"
-        type="button"
-        class="border-2 border-border bg-card p-4 text-left shadow-brutal-md transition-all hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-brutal-sm focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-        @click="openDecisions(row.level)"
+        :to="{ name: 'decisions' }"
+        class="surface p-5 text-foreground no-underline outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+        @click="context.setLevel(row.level)"
       >
         <div class="mb-3 flex items-baseline justify-between gap-2">
-          <span class="font-heading text-xl font-extrabold">{{ row.level }}</span>
-          <span class="text-xs font-bold text-muted-foreground">
-            {{ row.total }} décision{{ row.total > 1 ? 's' : '' }}
-          </span>
+          <span class="font-heading text-3xl font-bold">{{ row.level }}</span>
+          <span class="text-muted-foreground"> {{ row.total }} décision{{ row.total > 1 ? 's' : '' }} </span>
         </div>
 
-        <template v-if="row.total > 0">
-          <div class="mb-3 flex h-3 w-full overflow-hidden border-2 border-border" aria-hidden="true">
-            <div
-              v-for="seg in row.segments"
-              :key="seg.key"
-              :class="seg.colorClass"
-              class="h-full border-l-2 border-border first:border-l-0"
-              :style="{ width: `${seg.percent}%` }"
-            />
-          </div>
-
-          <ul class="space-y-1.5">
-            <li
-              v-for="seg in row.segments"
-              :key="seg.key"
-              class="flex items-center justify-between gap-2 text-xs font-semibold"
-            >
-              <span class="flex items-center gap-1.5">
-                <span :class="seg.colorClass" class="size-2.5 shrink-0 border border-border" aria-hidden="true" />
-                {{ seg.label }}
-              </span>
-              <span class="font-heading font-extrabold">{{ seg.count }}</span>
-            </li>
-          </ul>
-        </template>
-        <p v-else class="text-xs font-semibold text-muted-foreground">Aucune décision calculée.</p>
-      </button>
+        <StackedBar v-if="row.total > 0" :segments="row.segments" />
+        <p v-else class="text-muted-foreground">Aucune décision calculée.</p>
+      </RouterLink>
     </div>
 
     <Dialog v-model:open="switchModalOpen">
@@ -219,7 +186,7 @@ async function confirmSwitch() {
           </DialogDescription>
         </DialogHeader>
 
-        <div class="border-2 border-border bg-muted p-3.5 text-sm leading-relaxed">
+        <div class="border-2 border-border bg-muted p-4 leading-relaxed">
           Cette action va faire passer chaque étudiant inscrit en <strong>{{ nextYear }}</strong> selon sa décision
           annuelle, archiver les non-inscrits et définir <strong>{{ nextYear }}</strong> comme année courante pour tout
           le monde. Les étudiants passés devront ensuite être réinscrits.

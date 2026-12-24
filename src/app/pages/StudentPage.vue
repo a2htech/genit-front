@@ -153,14 +153,9 @@ async function confirmDelete() {
 </script>
 
 <template>
-  <RouterLink
-    :to="{ name: 'students' }"
-    class="mb-5 inline-flex items-center gap-1.5 text-[13px] font-bold text-muted-foreground no-underline hover:text-foreground"
-  >
-    <ArrowLeftIcon class="size-3.5" /> Étudiants
-  </RouterLink>
+  <RouterLink :to="{ name: 'students' }" class="back-link"> <ArrowLeftIcon class="size-4" /> Étudiants </RouterLink>
 
-  <div v-if="isPending" class="border-2 border-border bg-card p-10 shadow-brutal-lg">
+  <div v-if="isPending" class="surface p-5 lg:p-10">
     <div class="flex flex-wrap items-center gap-8">
       <div class="flex-1">
         <Skeleton class="h-5 w-40" />
@@ -179,26 +174,24 @@ async function confirmDelete() {
     </Button>
   </Empty>
 
-  <div v-else class="border-2 border-border bg-card shadow-brutal-lg">
-    <div class="flex flex-wrap items-center justify-between gap-8 border-b-2 border-border p-10">
+  <div v-else class="surface">
+    <div class="flex flex-wrap items-center justify-between gap-8 border-b-2 border-border p-5 lg:p-10">
       <div class="min-w-70 flex-1">
-        <div class="flex flex-wrap items-center gap-2.5">
+        <div class="flex flex-wrap items-center gap-x-5 gap-y-2">
           <Badge v-if="student.archived">Archivé(e)</Badge>
           <Badge :variant="ACADEMIC_STATUS_VARIANTS[student.state]">{{ STUDENT_STATE_LABELS[student.state] }}</Badge>
-          <Badge v-if="isCurrent" :variant="student.registered ? 'success' : 'warning'">
+          <Badge v-if="isCurrent" :variant="student.registered ? 'success' : 'destructive'">
             {{ student.registered ? 'Inscrit' : 'Non inscrit' }}
           </Badge>
         </div>
 
-        <h1 class="mt-3 font-heading text-[32px] leading-tight font-extrabold">
-          {{ student.first_name }} {{ student.last_name }}
-        </h1>
-        <div class="mt-2 text-sm font-semibold text-muted-foreground">
+        <h1 class="mt-4 page-title">{{ student.first_name }} {{ student.last_name }}</h1>
+        <div class="mt-3 text-muted-foreground">
           #{{ student.id }} · Né(e) le {{ formatDate(student.birthday) }} · {{ student.class }} — année
           {{ formatAcademicYear(student.class_year) }}
         </div>
 
-        <div class="mt-6 flex flex-wrap gap-2">
+        <div class="mt-6 flex flex-wrap gap-3">
           <Button v-if="isCurrent && can('students.manage')" variant="secondary" @click="formOpen = true">
             <PencilIcon /> Éditer
           </Button>
@@ -212,14 +205,14 @@ async function confirmDelete() {
               <FileTextIcon /> Voir le bulletin
             </RouterLink>
           </Button>
-          <Button v-if="isCurrent && can('students.manage')" variant="destructive" @click="askDelete">
+          <Button v-if="isCurrent && can('students.manage')" variant="secondary" @click="askDelete">
             <Trash2Icon /> Supprimer
           </Button>
         </div>
       </div>
 
       <div
-        class="flex size-44 shrink-0 items-center justify-center border-2 border-border bg-muted font-heading text-5xl font-extrabold"
+        class="flex size-44 shrink-0 items-center justify-center border-2 border-border bg-muted font-heading text-5xl font-bold max-sm:hidden"
       >
         {{ initials }}
       </div>
@@ -231,21 +224,19 @@ async function confirmDelete() {
         :key="section.title"
         class="border-b-2 border-border px-6 py-5 last:border-b-0 md:border-r-2 md:border-b-0 md:last:border-r-0"
       >
-        <div class="mb-3 font-heading text-[15px] font-extrabold">{{ section.title }}</div>
+        <h2 class="mb-2 font-heading text-xl font-bold">{{ section.title }}</h2>
 
         <div
           v-for="row in section.rows"
           :key="row.label"
           class="flex items-center justify-between gap-3 border-b border-border/15 py-2.5 last:border-b-0"
         >
-          <span
-            class="flex shrink-0 items-center gap-1.5 text-[11px] font-bold tracking-wide text-muted-foreground uppercase"
-          >
-            <component :is="row.icon" v-if="row.icon" class="size-3" />
+          <span class="flex shrink-0 items-center gap-1.5 text-muted-foreground">
+            <component :is="row.icon" v-if="row.icon" class="size-4" aria-hidden="true" />
             {{ row.label }}
           </span>
           <Badge v-if="row.variant" :variant="row.variant">{{ row.value }}</Badge>
-          <span v-else class="text-right text-[13px] font-semibold">{{ row.value }}</span>
+          <span v-else class="text-right font-semibold">{{ row.value }}</span>
         </div>
       </div>
     </div>
@@ -253,19 +244,15 @@ async function confirmDelete() {
 
   <template v-if="student">
     <section class="mt-10">
-      <h2 class="mb-4 font-heading text-lg font-extrabold">Parcours</h2>
-      <p v-if="journey.length === 0" class="text-sm text-muted-foreground">Aucune année enregistrée.</p>
+      <h2 class="mb-4 section-title">Parcours</h2>
+      <p v-if="journey.length === 0" class="text-muted-foreground">Aucune année enregistrée.</p>
       <ol v-else class="flex flex-wrap gap-3">
-        <li
-          v-for="step in journey"
-          :key="step.year"
-          class="min-w-44 border-2 border-border bg-card px-5 py-4 shadow-brutal-sm"
-        >
-          <div class="text-xs font-bold text-muted-foreground">{{ formatAcademicYear(step.year) }}</div>
-          <div class="mt-1 font-heading text-2xl font-extrabold">{{ step.level }}</div>
-          <div class="mt-2 flex flex-wrap gap-1.5">
+        <li v-for="step in journey" :key="step.year" class="min-w-44 border-2 border-border bg-card px-5 py-4">
+          <div class="text-muted-foreground">{{ formatAcademicYear(step.year) }}</div>
+          <div class="font-heading text-3xl font-bold">{{ step.level }}</div>
+          <div class="mt-2 flex flex-wrap gap-x-5 gap-y-1.5">
             <Badge :variant="step.variant">{{ step.label }}</Badge>
-            <Badge v-if="step.expired" variant="critical">Dette non rattrapée</Badge>
+            <Badge v-if="step.expired" variant="alert">Dette non rattrapée</Badge>
           </div>
         </li>
       </ol>
@@ -273,7 +260,7 @@ async function confirmDelete() {
 
     <section v-if="can('transcripts.view')" class="mt-10">
       <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h2 class="font-heading text-lg font-extrabold">Notes</h2>
+        <h2 class="section-title">Notes</h2>
         <ToggleGroup
           v-if="isCurrent && gradeLevels.length > 1"
           :model-value="gradeLevel ?? undefined"

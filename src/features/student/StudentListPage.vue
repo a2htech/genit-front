@@ -1,25 +1,15 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import {
-  ArchiveIcon,
-  ArrowRightIcon,
-  CheckIcon,
-  ChevronDownIcon,
-  ChevronsUpDownIcon,
-  ChevronUpIcon,
-  IdCardIcon,
-  XIcon,
-} from '@lucide/vue'
+import { ChevronDownIcon, ChevronsUpDownIcon, ChevronUpIcon, IdCardIcon, PlusIcon } from '@lucide/vue'
 import { Badge } from '@/design-system/ui/badge'
 import { Button } from '@/design-system/ui/button'
-import { Input } from '@/design-system/ui/input'
+import { SearchField } from '@/design-system/ui/search-field'
 import { Pagination, PaginationContent, PaginationItem } from '@/design-system/ui/pagination'
 import { TableRowsSkeleton } from '@/design-system/ui/skeleton'
 import { Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow } from '@/design-system/ui/table'
-import { useContextStore } from '@/features/academic-year'
 import { usePermissions } from '@/features/auth'
-import { formatDate } from '@/shared/utils/format'
+import { formatDate, formatNumber } from '@/shared/utils/format'
 import { useFilteredStudents } from './student.queries'
 import StudentFormModal from './StudentFormModal.vue'
 import {
@@ -33,7 +23,6 @@ import {
 } from './student.types'
 
 const router = useRouter()
-const context = useContextStore()
 const { can } = usePermissions()
 
 const PAGE_SIZE = 50
@@ -44,10 +33,10 @@ watch(search, () => (page.value = 1))
 const sort = ref<StudentSort>({ ...DEFAULT_STUDENT_SORT })
 watch(sort, () => (page.value = 1))
 
-const columns: { key: StudentSortKey; label: string }[] = [
-  { key: 'id', label: '#' },
+const columns: { key: StudentSortKey; label: string; class?: string }[] = [
+  { key: 'id', label: '#', class: 'max-sm:hidden' },
   { key: 'name', label: 'Étudiant' },
-  { key: 'birthday', label: 'Naissance' },
+  { key: 'birthday', label: 'Naissance', class: 'max-sm:hidden' },
   { key: 'state', label: 'Situation' },
   { key: 'registered', label: 'Inscrit' },
 ]
@@ -92,24 +81,32 @@ function openDetail(s: Student) {
 </script>
 
 <template>
-  <div class="mb-5 flex flex-wrap items-center justify-between gap-4">
-    <h1 class="font-heading text-2xl font-extrabold">Étudiants — {{ context.level }}</h1>
-    <Button v-if="can('students.manage')" @click="formOpen = true">+ Nouvel étudiant</Button>
+  <div class="mb-6 flex flex-wrap items-center justify-between gap-4 lg:mb-8">
+    <h1 class="page-title">Étudiants</h1>
+    <Button v-if="can('students.manage')" @click="formOpen = true"><PlusIcon /> Nouvel étudiant</Button>
   </div>
 
-  <Input v-model="search" placeholder="Rechercher un étudiant (nom, prénom)…" class="mb-4.5" />
+  <div class="mb-5 flex flex-wrap items-center gap-x-6 gap-y-2">
+    <SearchField v-model="search" label="Nom ou prénom" class="sm:max-w-100" />
+    <p v-if="data" class="ml-auto tabular-nums max-sm:ml-0">
+      {{ formatNumber(total) }} étudiant{{ total > 1 ? 's' : '' }}
+    </p>
+    <Button variant="link" emphasis="compact" class="max-sm:ml-auto" as-child>
+      <RouterLink :to="{ name: 'archived-students' }">Voir les archivés</RouterLink>
+    </Button>
+  </div>
 
   <Table>
     <TableHeader>
       <TableRow>
-        <TableHead v-for="col in columns" :key="col.key" :aria-sort="ariaSort(col.key)" class="p-0">
+        <TableHead v-for="col in columns" :key="col.key" :aria-sort="ariaSort(col.key)" class="p-0" :class="col.class">
           <button
             type="button"
-            class="flex h-11 w-full cursor-pointer items-center gap-1.5 px-3.5 text-left uppercase transition-colors hover:bg-foreground/15 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-inset"
+            class="flex h-11 w-full items-center gap-1 px-3 transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
             @click="toggleSort(col.key)"
           >
             {{ col.label }}
-            <component :is="sortIcon(col.key)" class="size-3.5 shrink-0" aria-hidden="true" />
+            <component :is="sortIcon(col.key)" class="size-4 shrink-0" aria-hidden="true" />
           </button>
         </TableHead>
         <TableHead class="text-right">Actions</TableHead>
@@ -124,26 +121,22 @@ function openDetail(s: Student) {
       />
       <template v-else>
         <TableEmpty v-if="students.length === 0" :colspan="6">
-          <div class="text-center text-sm font-semibold text-muted-foreground">
+          <div class="text-center text-muted-foreground">
             Aucun étudiant trouvé — essayez une autre recherche ou ajoutez un nouvel étudiant.
           </div>
         </TableEmpty>
         <TableRow v-for="s in students" :key="s.id" interactive @click="openTranscript(s)">
-          <TableCell class="font-bold">{{ s.id }}</TableCell>
+          <TableCell class="text-muted-foreground tabular-nums max-sm:hidden">{{ s.id }}</TableCell>
           <TableCell>
-            <span class="underline"
-              ><span class="font-bold">{{ s.last_name }}</span> {{ s.first_name }}</span
-            >
+            <span class="font-bold">{{ s.last_name }}</span> {{ s.first_name }}
           </TableCell>
-          <TableCell>{{ formatDate(s.birthday) }}</TableCell>
+          <TableCell class="tabular-nums max-sm:hidden">{{ formatDate(s.birthday) }}</TableCell>
           <TableCell>
             <Badge :variant="ACADEMIC_STATUS_VARIANTS[s.state]">{{ STUDENT_STATE_LABELS[s.state] }}</Badge>
           </TableCell>
           <TableCell>
-            <!-- Icône plutôt qu'un badge : le non-inscrit doit sauter aux yeux sans concurrencer le badge Situation. -->
-            <span class="sr-only">{{ s.registered ? 'Inscrit' : 'Non inscrit' }}</span>
-            <CheckIcon v-if="s.registered" class="size-5 stroke-3 text-success" aria-hidden="true" />
-            <XIcon v-else class="size-5 stroke-3 text-destructive" aria-hidden="true" />
+            <span v-if="s.registered" class="text-muted-foreground">Oui</span>
+            <Badge v-else variant="destructive">Non inscrit</Badge>
           </TableCell>
           <TableCell class="text-right" @click.stop>
             <!-- aria-label repris du libellé visible : le nom accessible doit le contenir (WCAG Label in Name). -->
@@ -154,7 +147,7 @@ function openDetail(s: Student) {
               :aria-label="`Infos de ${studentFullName(s)}`"
               @click="openDetail(s)"
             >
-              <IdCardIcon class="size-3.5" aria-hidden="true" />
+              <IdCardIcon aria-hidden="true" />
               Infos
             </Button>
           </TableCell>
@@ -163,24 +156,13 @@ function openDetail(s: Student) {
     </TableBody>
   </Table>
 
-  <Pagination v-if="totalPages > 1" v-model:page="page" :total="total" :items-per-page="PAGE_SIZE" class="mt-4.5">
+  <Pagination v-if="totalPages > 1" v-model:page="page" :total="total" :items-per-page="PAGE_SIZE" class="mt-6">
     <PaginationContent>
       <PaginationItem v-for="p in pageNumbers" :key="p" :value="p" :is-active="p === page">
         {{ p }}
       </PaginationItem>
     </PaginationContent>
   </Pagination>
-
-  <div class="mt-4.5 flex justify-end">
-    <RouterLink
-      :to="{ name: 'archived-students' }"
-      class="inline-flex items-center gap-1.5 py-1.5 text-sm font-bold text-foreground underline decoration-2 underline-offset-3 hover:decoration-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-    >
-      <ArchiveIcon class="size-4 stroke-[2.5]" aria-hidden="true" />
-      Voir les étudiants archivés
-      <ArrowRightIcon class="size-3.5 stroke-[2.5]" aria-hidden="true" />
-    </RouterLink>
-  </div>
 
   <StudentFormModal v-model:open="formOpen" :student="null" />
 </template>

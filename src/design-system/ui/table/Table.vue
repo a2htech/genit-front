@@ -4,15 +4,14 @@ import { cn } from '@/shared/lib/utils'
 
 const props = defineProps<{
   class?: HTMLAttributes['class']
+  /** Déjà posé dans un cadre : le tableau n'ajoute pas le sien. */
+  flush?: boolean
 }>()
 </script>
 
 <template>
-  <div
-    data-slot="table-container"
-    class="relative w-full overflow-x-auto border-2 border-border bg-card shadow-brutal-md"
-  >
-    <table data-slot="table" :class="cn('w-full caption-bottom text-sm', props.class)">
+  <div data-slot="table-container" class="relative w-full overflow-x-auto" :class="!flush && 'surface'">
+    <table data-slot="table" :class="cn('w-full caption-bottom', props.class)">
       <slot />
     </table>
   </div>

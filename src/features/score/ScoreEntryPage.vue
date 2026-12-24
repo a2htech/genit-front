@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { ChevronDownIcon, DownloadIcon, Trash2Icon, XIcon } from '@lucide/vue'
+import { ArrowRightIcon, ChevronDownIcon, DownloadIcon, Trash2Icon, XIcon } from '@lucide/vue'
 import { Alert } from '@/design-system/ui/alert'
 import { Badge } from '@/design-system/ui/badge'
 import { Button } from '@/design-system/ui/button'
@@ -155,12 +155,15 @@ function isOutOfRange(row: ScoreRow): boolean {
   return value !== null && (!Number.isFinite(value) || value < 0 || value > 20)
 }
 
+const isAbsent = (row: ScoreRow) => row.existing !== null && currentValue(row) === null
+const needsAttention = (row: ScoreRow) => isAbsent(row) || isFailingScore(currentValue(row))
+
 // Une ligne ABS (note enregistrée à vide) compte comme saisie, au même titre qu'une note chiffrée.
 const isFilled = (row: ScoreRow) => row.existing !== null || currentValue(row) !== null
 const filledCount = computed(() => rows.value.filter(isFilled).length)
 /** Une case vide attend une note, sauf si l'étudiant a déjà acquis la matière : il la repasse par choix. */
 const missingRows = computed(() => rows.value.filter((r) => !isFilled(r) && !r.isOptional))
-const absentCount = computed(() => rows.value.filter((r) => r.existing !== null && currentValue(r) === null).length)
+const absentCount = computed(() => rows.value.filter(isAbsent).length)
 
 /** Lignes touchées dont la valeur diffère de l'enregistré : création, correction ou effacement. */
 const pendingChanges = computed(() =>
@@ -263,22 +266,22 @@ async function exportScores(subjectId?: number) {
 </script>
 
 <template>
-  <div class="mx-auto max-w-295">
-    <div class="mb-7 flex flex-wrap items-center justify-between gap-4">
-      <h1 class="font-heading text-2xl font-extrabold">Saisie des notes — {{ context.level }}</h1>
+  <div>
+    <div class="mb-6 flex flex-wrap items-center justify-between gap-4 lg:mb-8">
+      <h1 class="page-title">Saisie des notes</h1>
       <DropdownMenu v-if="can('scores.view-all')">
         <DropdownMenuTrigger as-child>
-          <Button variant="outline" emphasis="compact" class="h-10 bg-card px-4" :disabled="exporting">
-            <DownloadIcon class="text-primary" />
-            {{ exporting ? 'Export en cours…' : 'Exporter (Excel)' }}
-            <ChevronDownIcon />
+          <Button variant="link" emphasis="compact" class="max-sm:size-11 max-sm:border-border" :disabled="exporting">
+            <DownloadIcon />
+            <span class="max-sm:sr-only">{{ exporting ? 'Export en cours…' : 'Exporter (Excel)' }}</span>
+            <ChevronDownIcon class="max-sm:hidden" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" class="w-72">
           <DropdownMenuItem :disabled="!currentSubject" @select="exportScores(currentSubject?.id)">
             <span class="flex flex-col">
               <span class="font-bold">Cette matière</span>
-              <span class="text-xs text-muted-foreground">
+              <span class="text-sm font-normal text-muted-foreground">
                 {{ currentSubject ? formatSubjectName(currentSubject.name) : 'Aucune matière choisie' }}
               </span>
             </span>
@@ -286,7 +289,7 @@ async function exportScores(subjectId?: number) {
           <DropdownMenuItem @select="exportScores()">
             <span class="flex flex-col">
               <span class="font-bold">Tout le niveau</span>
-              <span class="text-xs text-muted-foreground">Toutes les matières de {{ context.level }}</span>
+              <span class="text-sm font-normal text-muted-foreground">Toutes les matières de {{ context.level }}</span>
             </span>
           </DropdownMenuItem>
         </DropdownMenuContent>
@@ -300,7 +303,7 @@ async function exportScores(subjectId?: number) {
       </EmptyDescription>
     </Empty>
 
-    <div v-else class="grid grid-cols-[minmax(0,1fr)] gap-x-11 lg:grid-cols-[260px_minmax(0,1fr)]">
+    <div v-else class="grid grid-cols-[minmax(0,1fr)] surface xl:grid-cols-[17.5rem_minmax(0,1fr)]">
       <ScoreTodoList
         :subjects="todoSubjects"
         :progress="progressBySubject"
@@ -320,17 +323,17 @@ async function exportScores(subjectId?: number) {
           @update:session="(value) => select({ session: value })"
         />
 
-        <Alert v-if="errorMessage" variant="destructive" class="mb-4">{{ errorMessage }}</Alert>
+        <Alert v-if="errorMessage" variant="destructive" class="border-0 border-b-2">{{ errorMessage }}</Alert>
 
-        <Alert v-if="hasOutOfRange" variant="warning" class="mb-4">
+        <Alert v-if="hasOutOfRange" variant="destructive" class="border-0 border-b-2">
           Une note doit être comprise entre 0 et 20. Corrigez les valeurs signalées avant d'enregistrer.
         </Alert>
 
-        <Table>
+        <Table flush>
           <TableHeader>
             <TableRow>
-              <TableHead class="px-3 sm:px-6">Étudiant</TableHead>
-              <TableHead class="w-47 px-3 sm:w-53 sm:px-6"
+              <TableHead class="px-4 sm:px-6">Étudiant</TableHead>
+              <TableHead class="w-49 px-4 sm:w-53 sm:px-6"
                 ><span class="block w-30 text-center">Note / 20</span></TableHead
               >
             </TableRow>
@@ -347,35 +350,25 @@ async function exportScores(subjectId?: number) {
             </TableEmpty>
             <template v-else>
               <template v-for="(row, index) in orderedRows" :key="row.studentId">
-                <TableRow
-                  v-if="index === levelRows.length"
-                  class="border-b border-border/15 bg-warning/15 hover:bg-warning/15"
-                >
-                  <TableCell
-                    colspan="2"
-                    class="px-3 text-xs font-bold tracking-wide text-foreground/70 uppercase sm:px-6"
-                  >
-                    Étudiants en cumul
-                  </TableCell>
+                <TableRow v-if="index === levelRows.length" class="bg-muted">
+                  <TableCell colspan="2" class="px-4 font-bold sm:px-6">Étudiants en cumul</TableCell>
                 </TableRow>
-                <TableRow class="border-b border-border/15">
-                  <TableCell class="px-3 py-2 text-base font-medium wrap-anywhere whitespace-normal sm:px-6">
-                    {{ studentFullName(row.student) }}
-                    <Badge v-if="row.student.class !== context.level" variant="warning" class="ml-2">
-                      {{ row.student.class }}
-                    </Badge>
+                <TableRow>
+                  <TableCell class="px-4 wrap-anywhere sm:px-6">
+                    <span class="font-bold">{{ row.student.last_name }}</span> {{ row.student.first_name }}
+                    <Badge v-if="row.student.class !== context.level" class="ml-2">{{ row.student.class }}</Badge>
                     <Badge v-if="row.isAdded" variant="accent" class="ml-2">Ajouté</Badge>
-                    <p v-if="row.isOptional" class="mt-0.5 text-xs font-normal text-muted-foreground">
+                    <p v-if="row.isOptional" class="mt-0.5 text-sm text-muted-foreground">
                       Déjà acquise : la repasser est au choix.
                     </p>
                     <template v-if="row.existing && isDeliberated(row.existing)">
                       <Badge class="ml-2">Délibérée</Badge>
-                      <p class="mt-0.5 text-xs font-normal text-muted-foreground">
+                      <p class="mt-0.5 text-sm text-muted-foreground">
                         Note obtenue : {{ formatScore(row.existing.original) }}. La corriger ici efface la délibération.
                       </p>
                     </template>
                   </TableCell>
-                  <TableCell class="px-3 py-2 sm:px-6">
+                  <TableCell class="px-4 sm:px-6">
                     <div class="flex items-center gap-2">
                       <Input
                         :id="`grade-input-${index}`"
@@ -385,11 +378,10 @@ async function exportScores(subjectId?: number) {
                         :step="0.5"
                         :aria-label="`Note de ${studentFullName(row.student)}`"
                         :placeholder="row.existing ? 'ABS' : '—'"
-                        class="h-11 w-30 text-center text-lg font-bold"
-                        :class="[
-                          isFailingScore(currentValue(row)) ? 'text-destructive' : '',
-                          row.existing ? 'placeholder:text-destructive' : '',
-                        ]"
+                        class="w-30 text-center text-lg font-bold aria-invalid:bg-destructive"
+                        :class="
+                          needsAttention(row) && 'border-destructive bg-destructive/10 placeholder:text-foreground'
+                        "
                         :aria-invalid="isOutOfRange(row)"
                         :model-value="currentValue(row) ?? ''"
                         @update:model-value="(v) => onScoreInput(row.studentId, v ?? '')"
@@ -429,7 +421,7 @@ async function exportScores(subjectId?: number) {
           </TableBody>
           <TableFooter v-if="isRattrapage">
             <TableRow>
-              <TableCell colspan="2" class="px-3 sm:px-6">
+              <TableCell colspan="2" class="px-4 sm:px-6">
                 <RetakeStudentCombobox
                   :subject-id="subjectId"
                   :excluded-ids="addedStudents.map((s) => s.id)"
@@ -443,34 +435,24 @@ async function exportScores(subjectId?: number) {
         <!-- Collée en bas de l'écran : une classe de L1 dépasse 180 lignes. -->
         <div
           v-if="rows.length > 0"
-          class="sticky bottom-0 z-20 -mt-0.5 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-2 border-border bg-card px-3 py-4 shadow-brutal-md sm:px-6"
+          class="sticky bottom-(--dock) z-20 flex items-center justify-between gap-3 border-t-2 border-border bg-card px-4 py-2.5 sm:px-6 sm:py-4"
         >
           <div role="status">
             <p class="font-bold">
               {{ filledCount }} note{{ filledCount > 1 ? 's' : '' }} sur {{ filledCount + missingRows.length
               }}<template v-if="absentCount > 0">, dont {{ absentCount }} ABS</template>
             </p>
-            <p v-if="hasPendingChanges && missingRows.length > 0" class="text-[13px] text-muted-foreground">
-              {{
-                missingRows.length > 1
-                  ? `Les ${missingRows.length} cases vides seront enregistrées ABS.`
-                  : 'La case vide sera enregistrée ABS.'
-              }}
+            <p v-if="hasPendingChanges && missingRows.length > 0" class="text-sm text-muted-foreground">
+              {{ missingRows.length > 1 ? `${missingRows.length} cases vides seront ABS` : '1 case vide sera ABS' }}
             </p>
           </div>
           <Button
             v-if="!hasPendingChanges && missingRows.length === 0 && nextSubject"
-            variant="secondary"
             @click="select({ subjectId: nextSubject.id })"
           >
-            Matière suivante à saisir
+            Matière suivante <ArrowRightIcon />
           </Button>
-          <Button
-            v-else
-            variant="success"
-            :disabled="!hasPendingChanges || hasOutOfRange || saveMutation.isPending.value"
-            @click="save"
-          >
+          <Button v-else :disabled="!hasPendingChanges || hasOutOfRange || saveMutation.isPending.value" @click="save">
             Enregistrer
           </Button>
         </div>
