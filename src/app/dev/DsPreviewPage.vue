@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { Alert } from '@/design-system/ui/alert'
 import { Badge } from '@/design-system/ui/badge'
 import { Button } from '@/design-system/ui/button'
+import { BarChart, StackedBar } from '@/design-system/ui/chart'
 import { Checkbox } from '@/design-system/ui/checkbox'
 import { ConfirmDialog } from '@/design-system/ui/confirm-dialog'
 import { Empty, EmptyDescription, EmptyTitle } from '@/design-system/ui/empty'
@@ -14,6 +15,7 @@ import { SearchField } from '@/design-system/ui/search-field'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/design-system/ui/select'
 import { Skeleton, TableRowsSkeleton } from '@/design-system/ui/skeleton'
 import { Spinner } from '@/design-system/ui/spinner'
+import { StatTile } from '@/design-system/ui/stat-tile'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/design-system/ui/table'
 import { ToggleGroup, ToggleGroupItem } from '@/design-system/ui/toggle-group'
 import {
@@ -33,6 +35,16 @@ const toggle = ref('a')
 const checked = ref(true)
 const page = ref(1)
 const confirmOpen = ref(false)
+
+const bars = [
+  { label: 'L1', value: 196 },
+  { label: 'L2', value: 71 },
+]
+const segments = [
+  { key: 'a', label: 'Success', value: 5, variant: 'success' as const },
+  { key: 'b', label: 'Warning', value: 3, variant: 'warning' as const },
+  { key: 'c', label: 'Failure', value: 2, variant: 'failure' as const },
+]
 </script>
 
 <template>
@@ -153,6 +165,14 @@ const confirmOpen = ref(false)
           <TableRowsSkeleton :rows="3" :columns="2" />
         </TableBody>
       </Table>
+    </section>
+
+    <section class="mb-8">
+      <h2 class="mb-3 section-title">StatTile, BarChart, StackedBar</h2>
+      <dl class="grid max-w-3xl gap-10 sm:grid-cols-2">
+        <StatTile label="Étudiants" value="412"><BarChart :data="bars" /></StatTile>
+        <StatTile label="Décisions"><StackedBar :segments="segments" /></StatTile>
+      </dl>
     </section>
 
     <section class="mb-8">
