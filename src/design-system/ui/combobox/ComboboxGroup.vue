@@ -21,7 +21,7 @@ const delegatedProps = reactiveOmit(props, 'class')
     v-bind="delegatedProps"
     :class="cn('overflow-hidden text-foreground', props.class)"
   >
-    <ComboboxLabel v-if="heading" class="px-2 py-1.5 text-xs text-muted-foreground">
+    <ComboboxLabel v-if="heading" class="px-3 pt-3 pb-1 text-sm font-bold">
       {{ heading }}
     </ComboboxLabel>
     <slot />

@@ -1,38 +1,45 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
-
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'shadcn-vue/tailwind.css';
 
 @custom-variant dark (&:is(.dark *));
+@custom-variant short (@media (max-height: 46rem));
 
+/* Brun, bleu, menthe, mauve. Le rouge ne sert qu'aux alertes, jamais à un petit texte : il s'y lit mal. */
 :root {
-  --background: #fffdf7;
-  --foreground: #000000;
+  --background: #ffffff;
+  --foreground: #330f0a;
   --card: #ffffff;
-  --card-foreground: #000000;
+  --card-foreground: #330f0a;
   --popover: #ffffff;
-  --popover-foreground: #000000;
-  --primary: #3b6e91;
+  --popover-foreground: #330f0a;
+  --primary: #1c5d99;
   --primary-foreground: #ffffff;
   --secondary: #ffffff;
-  --secondary-foreground: #000000;
-  --muted: #fffdf7;
-  --muted-foreground: #00000099;
-  --accent: #06b6d4;
-  --accent-foreground: #000000;
-  --destructive: #ef4444;
-  --destructive-foreground: #ffffff;
-  --critical: #991b1b;
+  --secondary-foreground: #330f0a;
+  --muted: #ecf7f2;
+  --muted-foreground: #6c524f;
+  --accent: #87cbac;
+  --accent-foreground: #330f0a;
+  --destructive: #ff312e;
+  --destructive-foreground: #330f0a;
+  --critical: #330f0a;
   --critical-foreground: #ffffff;
-  --success: #22c55e;
-  --success-foreground: #000000;
-  --warning: #facc15;
-  --warning-foreground: #000000;
-  --border: #000000;
-  --input: #000000;
-  --ring: #3b6e91;
+  --success: #1c5d99;
+  --success-foreground: #ffffff;
+  --warning: #af9ab2;
+  --warning-foreground: #330f0a;
+  --border: #330f0a;
+  --input: #330f0a;
+  --ring: #330f0a;
+  --shadow: #87cbac;
   --radius: 0rem;
+  /* Place prise en bas de l'écran par le menu, sous `lg`. */
+  --dock: calc(4rem + env(safe-area-inset-bottom, 0px));
+
+  @variant lg {
+    --dock: 0px;
+  }
 }
 
 @theme inline {
@@ -70,28 +77,51 @@
 }
 
 @utility shadow-brutal-sm {
-  box-shadow: 2px 2px 0 0 var(--border);
+  box-shadow: 2px 2px 0 0 var(--shadow);
 }
 
 @utility shadow-brutal-md {
-  box-shadow: 4px 4px 0 0 var(--border);
-}
-
-@utility shadow-brutal-lg {
-  box-shadow: 6px 6px 0 0 var(--border);
+  box-shadow: 4px 4px 0 0 var(--shadow);
 }
 
 @utility shadow-brutal-xl {
-  box-shadow: 8px 8px 0 0 var(--border);
+  box-shadow: 8px 8px 0 0 var(--shadow);
 }
 
-@utility shadow-brutal-white-md {
-  box-shadow: 4px 4px 0 0 var(--background);
+/* Le cadre de toutes les pages : tableau, carte, fiche. */
+@utility surface {
+  @apply border-2 border-border bg-card shadow-brutal-md lg:shadow-brutal-xl;
+}
+
+@utility page-title {
+  @apply font-heading text-4xl leading-none font-bold tracking-tight text-balance lg:text-[3.25rem];
+}
+
+@utility section-title {
+  @apply font-heading text-2xl leading-tight font-bold tracking-tight;
+}
+
+@utility back-link {
+  @apply mb-4 inline-flex min-h-6 items-center gap-1.5 font-semibold text-muted-foreground no-underline hover:text-foreground;
+}
+
+/* Note sous la moyenne, absence, étudiant non inscrit. */
+@utility mark-alert {
+  @apply bg-destructive/10 px-1.5 font-semibold inset-ring-2 inset-ring-destructive;
+}
+
+/* Des hachures, pour que « sous réserve » se reconnaisse aussi sans la couleur. */
+@utility hatch {
+  background-image: repeating-linear-gradient(135deg, var(--border) 0 2px, var(--warning) 2px 7px);
 }
 
 /* Diagonal hatch instead of a soft pulse: bg-muted ≈ bg-background here, so opacity alone is invisible. */
 @utility skeleton-stripes {
-  background-image: repeating-linear-gradient(45deg, #00000014 0, #00000014 1px, transparent 1px, transparent 8px);
+  background-image: repeating-linear-gradient(
+    45deg,
+    color-mix(in srgb, var(--foreground) 10%, transparent) 0 1px,
+    transparent 1px 8px
+  );
   background-size: 200% 200%;
   animation: skeleton-shift 1.2s linear infinite;
 }
@@ -113,7 +143,14 @@
     @apply border-border outline-ring/50;
   }
 
+  /* Un champ atteint au clavier ne doit pas finir caché sous les barres collées en bas. */
+  main :is(a, button, input, [tabindex]):not(.sticky *) {
+    scroll-margin-block: 1.5rem calc(var(--dock) + 6rem);
+  }
+
+  /* Téléphone couché : rien sous l'encoche. */
   body {
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
     @apply bg-background font-sans text-foreground;
   }
 
@@ -127,19 +164,10 @@
   }
 
   a:hover {
-    color: var(--accent);
+    color: var(--foreground);
   }
 
   ::placeholder {
-    color: #00000066;
-  }
-}
-
-@layer base {
-  * {
-    @apply border-border outline-ring/50;
-  }
-  body {
-    @apply bg-background text-foreground;
+    color: var(--muted-foreground);
   }
 }

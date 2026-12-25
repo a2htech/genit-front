@@ -16,8 +16,14 @@ export async function fetchEligibleStudents(subjectId: number): Promise<SubjectE
   return data.data
 }
 
-export async function fetchRetakeEligibleStudents(subjectId: number, name: string): Promise<Student[]> {
-  const { data } = await apiClient.get<{ data: Student[] }>(`/subjects/${subjectId}/retake-eligible-students`, {
+/** Ceux qui ont déjà la matière et peuvent la repasser par choix dans cette session. */
+export async function fetchVoluntaryStudents(
+  subjectId: number,
+  session: ExamSession,
+  name: string,
+): Promise<Student[]> {
+  const route = session === 'normale' ? 'regular-eligible-students' : 'retake-eligible-students'
+  const { data } = await apiClient.get<{ data: Student[] }>(`/subjects/${subjectId}/${route}`, {
     params: name ? { name } : undefined,
   })
   return data.data

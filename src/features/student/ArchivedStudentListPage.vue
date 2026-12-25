@@ -3,7 +3,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { refDebounced } from '@vueuse/core'
 import { ArrowLeftIcon, ChevronLeftIcon, ChevronRightIcon } from '@lucide/vue'
 import { Badge } from '@/design-system/ui/badge'
-import { Input } from '@/design-system/ui/input'
+import { SearchField } from '@/design-system/ui/search-field'
 import {
   Pagination,
   PaginationContent,
@@ -40,22 +40,19 @@ const meta = computed(() => data.value?.meta)
 </script>
 
 <template>
-  <RouterLink
-    :to="{ name: 'students' }"
-    class="mb-5 inline-flex items-center gap-1.5 text-[13px] font-bold text-muted-foreground no-underline hover:text-foreground"
-  >
-    <ArrowLeftIcon class="size-3.5" /> Étudiants — {{ context.level }}
+  <RouterLink :to="{ name: 'students' }" class="back-link">
+    <ArrowLeftIcon class="size-4" /> Étudiants — {{ context.level }}
   </RouterLink>
 
-  <div class="mb-4 flex flex-wrap items-baseline gap-3">
-    <h1 class="font-heading text-2xl font-extrabold">Étudiants archivés</h1>
-    <span v-if="meta" class="text-[13px] font-bold text-muted-foreground tabular-nums">
+  <div class="mb-6 flex flex-wrap items-baseline gap-x-6 gap-y-2 lg:mb-8">
+    <h1 class="page-title">Étudiants archivés</h1>
+    <span v-if="meta" class="tabular-nums">
       {{ formatNumber(meta.total) }} étudiant{{ meta.total > 1 ? 's' : '' }}
     </span>
   </div>
 
-  <div class="mb-4 grid gap-3 sm:grid-cols-[1fr_220px]">
-    <Input v-model="search.name" type="search" placeholder="Rechercher par nom ou prénom…" aria-label="Nom ou prénom" />
+  <div class="mb-5 grid gap-3 sm:grid-cols-[minmax(0,25rem)_15rem]">
+    <SearchField v-model="search.name" label="Nom ou prénom" />
     <Select v-model="search.level">
       <SelectTrigger class="w-full" aria-label="Dernier niveau"><SelectValue /></SelectTrigger>
       <SelectContent>
@@ -70,7 +67,7 @@ const meta = computed(() => data.value?.meta)
   <Table>
     <TableHeader>
       <TableRow>
-        <TableHead v-for="col in columns" :key="col" class="h-9.5 text-[11px] tracking-wider">{{ col }}</TableHead>
+        <TableHead v-for="col in columns" :key="col">{{ col }}</TableHead>
       </TableRow>
     </TableHeader>
     <!-- Les anciennes lignes restent affichées, estompées, pendant le chargement de la suivante. -->
@@ -83,20 +80,20 @@ const meta = computed(() => data.value?.meta)
       />
       <template v-else>
         <TableEmpty v-if="students.length === 0" :colspan="5">
-          <p class="text-center text-sm font-bold">Aucun étudiant archivé trouvé.</p>
-          <p class="text-center text-sm font-semibold text-muted-foreground">
-            Vérifiez l'orthographe ou repassez sur « Dernier niveau : tous ».
-          </p>
+          <div class="text-center">
+            <p class="font-bold">Aucun étudiant archivé trouvé.</p>
+            <p class="text-muted-foreground">Vérifiez l'orthographe ou repassez sur « Dernier niveau : tous ».</p>
+          </div>
         </TableEmpty>
         <!-- Lignes non cliquables : la fiche et le bulletin renvoient 404 pour un archivé. -->
-        <TableRow v-for="s in students" :key="s.id" class="border-b border-foreground/12 hover:bg-primary/5">
-          <TableCell class="w-px py-2.25 font-semibold text-muted-foreground">{{ s.id }}</TableCell>
-          <TableCell class="py-2.25"
-            ><span class="font-bold">{{ s.last_name }}</span> {{ s.first_name }}</TableCell
-          >
-          <TableCell class="py-2.25 font-bold">{{ s.class }}</TableCell>
-          <TableCell class="py-2.25">{{ formatAcademicYear(s.class_year) }}</TableCell>
-          <TableCell class="py-2.25">
+        <TableRow v-for="s in students" :key="s.id">
+          <TableCell class="w-px text-muted-foreground tabular-nums">{{ s.id }}</TableCell>
+          <TableCell>
+            <span class="font-bold">{{ s.last_name }}</span> {{ s.first_name }}
+          </TableCell>
+          <TableCell class="font-bold">{{ s.class }}</TableCell>
+          <TableCell class="tabular-nums">{{ formatAcademicYear(s.class_year) }}</TableCell>
+          <TableCell>
             <Badge :variant="ACADEMIC_STATUS_VARIANTS[s.state]">{{ STUDENT_STATE_LABELS[s.state] }}</Badge>
           </TableCell>
         </TableRow>
@@ -104,8 +101,8 @@ const meta = computed(() => data.value?.meta)
     </TableBody>
   </Table>
 
-  <div v-if="meta && meta.total > 0" class="mt-4 flex flex-wrap items-center justify-between gap-3">
-    <span class="text-[13px] font-semibold text-muted-foreground tabular-nums">
+  <div v-if="meta && meta.total > 0" class="mt-6 flex flex-wrap items-center justify-between gap-3">
+    <span class="text-muted-foreground tabular-nums">
       <b class="text-foreground">{{ formatNumber(meta.from ?? 0) }}–{{ formatNumber(meta.to ?? 0) }}</b>
       sur {{ formatNumber(meta.total) }}
     </span>

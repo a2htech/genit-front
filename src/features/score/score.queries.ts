@@ -1,34 +1,46 @@
-import { type Ref, computed } from 'vue'
+import { type MaybeRefOrGetter, type Ref, computed, toValue } from 'vue'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
+import { usePermissions } from '@/features/auth'
+import { formatSubjectName } from '@/shared/utils/format'
 import {
   deleteScore,
   deliberateScore,
   fetchCurrentYearRetakeScore,
   fetchEligibleStudents,
-  fetchRetakeEligibleStudents,
   fetchScoreProgress,
+  fetchVoluntaryStudents,
   storeScoresForSubject,
   updateScore,
   type StoreScoresPayload,
 } from './score.api'
-import type { DeliberationTarget } from './score.types'
+import {
+  leftToGrade,
+  progressState,
+  sessionProgress,
+  type DeliberationTarget,
+  type ExamSession,
+  type ScoreTask,
+} from './score.types'
 
-function eligibleStudentsKey(subjectId: number | null) {
-  return ['subjects', subjectId, 'eligible-students'] as const
+/** Préfixe de la liste de saisie et des recherches d'étudiants à ajouter. */
+function subjectStudentsKey(subjectId: number | null) {
+  return ['subjects', subjectId] as const
 }
 
 export function useEligibleStudentsQuery(subjectId: Ref<number | null>) {
   return useQuery({
-    queryKey: computed(() => eligibleStudentsKey(subjectId.value)),
+    queryKey: computed(() => [...subjectStudentsKey(subjectId.value), 'eligible-students'] as const),
     queryFn: () => fetchEligibleStudents(subjectId.value!),
     enabled: computed(() => subjectId.value !== null),
   })
 }
 
-export function useRetakeEligibleStudentsQuery(subjectId: Ref<number | null>, name: Ref<string>) {
+export function useVoluntaryStudentsQuery(subjectId: Ref<number | null>, session: Ref<ExamSession>, name: Ref<string>) {
   return useQuery({
-    queryKey: computed(() => ['subjects', subjectId.value, 'retake-eligible-students', name.value] as const),
-    queryFn: () => fetchRetakeEligibleStudents(subjectId.value!, name.value),
+    queryKey: computed(
+      () => [...subjectStudentsKey(subjectId.value), 'voluntary-students', session.value, name.value] as const,
+    ),
+    queryFn: () => fetchVoluntaryStudents(subjectId.value!, session.value, name.value),
     enabled: computed(() => subjectId.value !== null),
     placeholderData: keepPreviousData,
   })
@@ -36,17 +48,43 @@ export function useRetakeEligibleStudentsQuery(subjectId: Ref<number | null>, na
 
 const scoreProgressKey = ['scores', 'progress'] as const
 
-/** Toujours relu à l'ouverture d'une page : une inscription ou la saisie d'un collègue le change aussi. */
-export function useScoreProgressQuery() {
-  return useQuery({ queryKey: scoreProgressKey, queryFn: fetchScoreProgress, staleTime: 0 })
+/** Relu à l'ouverture d'une page : une inscription ou la saisie d'un collègue le change aussi.
+ *  Trois secondes de répit, sinon le menu et la page le demandent deux fois au chargement. */
+export function useScoreProgressQuery(options: { enabled?: Ref<boolean>; staleTime?: number } = {}) {
+  return useQuery({ queryKey: scoreProgressKey, queryFn: fetchScoreProgress, staleTime: 3000, ...options })
 }
 
-/** Une note modifiée change la liste de la matière et l'avancement affiché partout. */
+/** Toutes les matières, tous niveaux : vide pour qui ne note que les siennes. */
+export function useScoreTasks(session: MaybeRefOrGetter<ExamSession>, options: { staleTime?: number } = {}) {
+  const { can } = usePermissions()
+  const enabled = computed(() => can('scores.manage-all'))
+  const { data, isPending, isLoadingError, error } = useScoreProgressQuery({ ...options, enabled })
+  // La page de saisie remplit le même cache, pour un enseignant aussi.
+  const progress = computed(() => (enabled.value && data.value) || [])
+
+  const subjects = computed<ScoreTask[]>(() =>
+    progress.value.map((subject) => {
+      const counts = sessionProgress(subject, toValue(session))
+      return {
+        id: subject.subject_id,
+        level: subject.class,
+        name: formatSubjectName(subject.name),
+        counts,
+        state: progressState(counts),
+      }
+    }),
+  )
+  const tasks = computed(() => leftToGrade(subjects.value, (subject) => subject.state))
+
+  return { subjects, tasks, isPending, isLoadingError, error }
+}
+
+/** Une note modifiée change les listes de la matière et l'avancement affiché partout. */
 function useInvalidateScores() {
   const queryClient = useQueryClient()
   return (subjectId: number | null) =>
     Promise.all([
-      queryClient.invalidateQueries({ queryKey: eligibleStudentsKey(subjectId) }),
+      queryClient.invalidateQueries({ queryKey: subjectStudentsKey(subjectId) }),
       queryClient.invalidateQueries({ queryKey: scoreProgressKey }),
     ])
 }

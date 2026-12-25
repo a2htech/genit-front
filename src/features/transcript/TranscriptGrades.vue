@@ -49,10 +49,10 @@ const semesters = computed(() =>
     <TableBody>
       <template v-for="semester in semesters" :key="semester.number">
         <TableRow class="bg-muted hover:bg-muted">
-          <TableCell colspan="5" class="font-heading font-extrabold">Semestre {{ semester.number }}</TableCell>
+          <TableCell colspan="5" class="font-bold">Semestre {{ semester.number }}</TableCell>
         </TableRow>
         <TableRow v-for="{ unit, subject } in semester.rows" :key="subject.id">
-          <TableCell class="whitespace-normal">
+          <TableCell>
             <RouterLink
               :to="{ name: 'subject-detail', params: { subjectId: subject.id } }"
               class="font-semibold text-foreground no-underline hover:underline"
@@ -63,16 +63,11 @@ const semesters = computed(() =>
           <TableCell class="text-muted-foreground" :title="unit.name">{{ unit.code }}</TableCell>
           <TableCell class="text-center tabular-nums">{{ subject.credits }}</TableCell>
           <TableCell
+            v-for="(note, session) in { normale: subject.regularSession, rattrapage: subject.retakeSession }"
+            :key="session"
             class="text-center tabular-nums"
-            :class="isFailingNote(subject.regularSession) && 'text-destructive'"
           >
-            {{ formatNote(subject.regularSession) }}
-          </TableCell>
-          <TableCell
-            class="text-center tabular-nums"
-            :class="isFailingNote(subject.retakeSession) && 'text-destructive'"
-          >
-            {{ formatNote(subject.retakeSession) }}
+            <span :class="isFailingNote(note) && 'mark-alert'">{{ formatNote(note) }}</span>
           </TableCell>
         </TableRow>
       </template>

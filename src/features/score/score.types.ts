@@ -38,7 +38,7 @@ export interface SubjectEligibleStudent {
   last_name: string
   class: Level
   cohort_year: number | null
-  /** Matière acquise une année précédente : la repasser est volontaire, une note vide n'est pas un manque. */
+  /** Matière acquise une année précédente : l'étudiant la repasse par choix. */
   acquired_before: boolean
   score: Score | null
 }
@@ -70,6 +70,20 @@ export function progressState({ expected, entered }: SessionProgress): ProgressS
   if (expected === 0) return 'empty'
   if (entered === 0) return 'none'
   return entered < expected ? 'partial' : 'complete'
+}
+
+/** Ce qu'il reste à saisir : les matières sans aucune note, puis les incomplètes. */
+export function leftToGrade<T>(items: T[], stateOf: (item: T) => ProgressState | undefined): T[] {
+  return (['none', 'partial'] as const).flatMap((state) => items.filter((item) => stateOf(item) === state))
+}
+
+/** Une matière vue dans une session, avec ce qui y est déjà noté. */
+export interface ScoreTask {
+  id: number
+  level: Level
+  name: string
+  counts: SessionProgress
+  state: ProgressState
 }
 
 export function sessionProgress(progress: SubjectScoreProgress, session: ExamSession): SessionProgress {
