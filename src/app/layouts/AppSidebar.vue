@@ -21,6 +21,7 @@ const context = useContextStore()
 const { can, hasAccess } = usePermissions()
 const { data: currentYear } = useCurrentAcademicYearQuery()
 const { pages, adminPages, activePage } = useNavigation()
+const isAdminActive = computed(() => adminPages.value.some((page) => page.name === activePage.value))
 
 // Le menu reste monté sur toutes les pages : il se contente d'un compte vieux de quelques minutes.
 const { tasks } = useScoreTasks('normale', { staleTime: 5 * 60 * 1000 })
@@ -30,7 +31,7 @@ const remainingSubjects = computed(() => tasks.value.filter((task) => task.level
 <template>
   <!-- Une colonne à gauche ; sous `lg`, une barre en haut et le menu principal collé en bas de l'écran. -->
   <header
-    class="z-30 flex flex-wrap items-center gap-2 border-b-2 border-border bg-accent px-4 py-3.5 text-accent-foreground sm:px-6 lg:sticky lg:top-0 lg:h-dvh lg:flex-col lg:flex-nowrap lg:items-stretch lg:gap-0 lg:border-r-2 lg:border-b-0 lg:p-0 short:lg:overflow-x-hidden short:lg:overflow-y-auto"
+    class="z-30 flex flex-wrap items-center gap-2 border-b-2 border-border bg-accent px-4 py-3.5 text-accent-foreground sm:px-6 lg:sticky lg:top-0 lg:h-dvh lg:flex-col lg:flex-nowrap lg:items-stretch lg:gap-0 lg:border-r-2 lg:border-b-0 lg:p-0 lg:print:hidden short:lg:overflow-x-hidden short:lg:overflow-y-auto"
   >
     <RouterLink
       :to="{ name: 'dashboard' }"
@@ -60,7 +61,7 @@ const remainingSubjects = computed(() => tasks.value.filter((task) => task.level
 
     <nav
       aria-label="Menu principal"
-      class="fixed inset-x-0 bottom-0 z-40 grid h-(--dock) auto-cols-fr grid-flow-col border-t-2 border-border bg-accent pb-[env(safe-area-inset-bottom,0px)] lg:static lg:block lg:h-auto lg:border-t-0 lg:pb-0"
+      class="fixed right-[env(safe-area-inset-right,0px)] bottom-0 left-[env(safe-area-inset-left,0px)] z-40 grid h-(--dock) auto-cols-fr grid-flow-col border-t-2 border-border bg-accent pb-[env(safe-area-inset-bottom,0px)] lg:static lg:block lg:h-auto lg:border-t-0 lg:pb-0 print:hidden"
     >
       <RouterLink
         v-for="page in pages"
@@ -83,13 +84,23 @@ const remainingSubjects = computed(() => tasks.value.filter((task) => task.level
     <template v-if="adminPages.length > 0">
       <DropdownMenu>
         <DropdownMenuTrigger as-child>
-          <Button variant="outline" emphasis="compact" class="px-2.5 lg:hidden">
+          <Button
+            variant="outline"
+            emphasis="compact"
+            class="px-2.5 lg:hidden"
+            :class="isAdminActive && 'bg-foreground text-background hover:bg-foreground'"
+            :aria-current="isAdminActive || undefined"
+          >
             <MenuIcon class="size-5" /> Menu
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" class="w-64 lg:hidden">
           <DropdownMenuItem v-for="page in adminPages" :key="page.name" as-child>
-            <RouterLink :to="{ name: page.name }" class="text-foreground no-underline">
+            <RouterLink
+              :to="{ name: page.name }"
+              :aria-current="page.name === activePage ? 'page' : undefined"
+              class="text-foreground no-underline not-focus:aria-[current=page]:bg-foreground not-focus:aria-[current=page]:text-background"
+            >
               <component :is="page.icon" class="size-5" aria-hidden="true" /> {{ page.label }}
             </RouterLink>
           </DropdownMenuItem>

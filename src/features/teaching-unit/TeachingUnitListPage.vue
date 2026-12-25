@@ -109,7 +109,7 @@ async function confirmDelete() {
         <h2>
           <button
             type="button"
-            class="flex w-full items-center gap-x-3 bg-muted px-4 py-3 text-left ring-ring outline-none ring-inset hover:bg-accent focus-visible:ring-3 sm:px-6"
+            class="flex w-full flex-wrap items-center gap-x-3 bg-muted px-4 py-3 text-left ring-ring outline-none ring-inset hover:bg-accent focus-visible:ring-3 sm:px-6"
             :aria-expanded="!collapsedUnit[unit.id]"
             @click="collapsedUnit[unit.id] = !collapsedUnit[unit.id]"
           >
@@ -120,7 +120,7 @@ async function confirmDelete() {
             />
             <span class="shrink-0">{{ unit.code }}</span>
             <span class="flex-1 font-heading text-xl leading-tight font-bold tracking-tight">{{ unit.name }}</span>
-            <span class="max-sm:hidden">
+            <span class="max-sm:w-full max-sm:pl-8">
               {{ unit.subjects.length }} matière{{ unit.subjects.length > 1 ? 's' : '' }}
             </span>
           </button>

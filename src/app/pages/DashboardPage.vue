@@ -11,6 +11,7 @@ import { usePermissions } from '@/features/auth'
 import { isFullDashboard, useDashboardQuery } from '@/features/dashboard'
 import { ScoreTaskList, useScoreTasks, type ExamSession } from '@/features/score'
 import { ACADEMIC_STATUS_CODES, ACADEMIC_STATUS_LABELS, ACADEMIC_STATUS_VARIANTS } from '@/features/student'
+import { apiErrorMessage } from '@/shared/api/errors'
 import { formatNumber } from '@/shared/utils/format'
 
 const { data, isPending } = useDashboardQuery()
@@ -20,11 +21,17 @@ const full = computed(() => (data.value && isFullDashboard(data.value) ? data.va
 
 const canScoreAll = computed(() => can('scores.manage-all'))
 const session = ref<ExamSession>('normale')
-const { subjects, tasks, isPending: tasksPending } = useScoreTasks(session)
+const {
+  subjects,
+  tasks,
+  isPending: tasksPending,
+  isLoadingError: tasksFailed,
+  error: tasksError,
+} = useScoreTasks(session)
 const completeCount = computed(() => subjects.value.filter((subject) => subject.state === 'complete').length)
 
 const title = computed(() => {
-  if (!canScoreAll.value) return 'Tableau de bord'
+  if (!canScoreAll.value || tasksFailed.value) return 'Tableau de bord'
   if (tasksPending.value) return 'Matières à noter'
   if (tasks.value.length === 0) return 'Tout est noté'
   return `${tasks.value.length} matière${tasks.value.length > 1 ? 's' : ''} à noter`
@@ -64,7 +71,10 @@ const counters = computed(() => {
     { label: 'Redoublement', value: `${Math.round(scores.retakeRate * 100)} %` },
     { label: 'Résultats calculés', value: formatNumber(annualResults.calculated) },
     { label: 'Résultats à calculer', value: formatNumber(annualResults.pending) },
-    { label: 'Cumuls expirés', value: formatNumber(annualResults.expiredCumul) },
+    {
+      label: annualResults.expiredCumul > 0 ? 'Cumuls expirés à régulariser' : 'Cumuls expirés',
+      value: formatNumber(annualResults.expiredCumul),
+    },
   ]
 })
 </script>
@@ -88,18 +98,23 @@ const counters = computed(() => {
     </Alert>
 
     <div class="grid items-start gap-x-14 gap-y-10" :class="canScoreAll && 'xl:grid-cols-[minmax(0,1fr)_19rem]'">
-      <ScoreTaskList
-        v-if="canScoreAll"
-        v-model:session="session"
-        :tasks="tasks"
-        :complete-count="completeCount"
-        :pending="tasksPending"
-      />
+      <template v-if="canScoreAll">
+        <Alert v-if="tasksFailed" variant="destructive">
+          Les matières à noter n'ont pas pu être chargées. {{ apiErrorMessage(tasksError) }}
+        </Alert>
+        <ScoreTaskList
+          v-else
+          v-model:session="session"
+          :tasks="tasks"
+          :complete-count="completeCount"
+          :pending="tasksPending"
+        />
+      </template>
 
       <div v-if="isPending" class="grid gap-4">
         <Skeleton v-for="i in 3" :key="i" class="h-28" />
       </div>
-      <dl
+      <div
         v-else-if="data"
         class="grid items-start gap-x-14 gap-y-8 md:grid-cols-2"
         :class="canScoreAll && 'xl:grid-cols-1'"
@@ -107,11 +122,11 @@ const counters = computed(() => {
         <StatTile label="Étudiants" :value="formatNumber(data.students.total)">
           <BarChart :data="studentsByClass" />
         </StatTile>
-        <StatTile v-if="full" label="Moyenne générale" :value="averageScore ?? '—'" unit="/ 20" />
+        <StatTile v-if="full" label="Moyenne générale" :value="averageScore ?? '—'" :unit="averageScore && '/20'" />
         <StatTile v-if="full" label="Décisions de fin d'année">
           <StackedBar :segments="statusSegments" />
         </StatTile>
-        <div>
+        <dl>
           <div
             v-for="counter in counters"
             :key="counter.label"
@@ -120,8 +135,8 @@ const counters = computed(() => {
             <dt class="text-muted-foreground">{{ counter.label }}</dt>
             <dd class="font-bold tabular-nums">{{ counter.value }}</dd>
           </div>
-        </div>
-      </dl>
+        </dl>
+      </div>
     </div>
   </div>
 </template>

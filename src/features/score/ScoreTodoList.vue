@@ -16,7 +16,7 @@ const emit = defineEmits<{ select: [subjectId: number] }>()
 
 <template>
   <!-- Sur petit écran, le menu « Matière » porte déjà les mêmes comptes. -->
-  <nav aria-label="Matières à saisir" class="border-r-2 border-border max-xl:hidden">
+  <nav aria-label="Matières à saisir" class="border-r-2 border-border max-lg:hidden">
     <div class="sticky top-0">
       <h2 class="flex min-h-20 items-center border-b-2 border-border px-5 font-heading text-xl font-bold">
         <Skeleton v-if="pending" class="h-6 w-40" />

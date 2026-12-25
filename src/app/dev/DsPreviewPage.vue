@@ -169,10 +169,10 @@ const segments = [
 
     <section class="mb-8">
       <h2 class="mb-3 section-title">StatTile, BarChart, StackedBar</h2>
-      <dl class="grid max-w-3xl gap-10 sm:grid-cols-2">
+      <div class="grid max-w-3xl gap-10 sm:grid-cols-2">
         <StatTile label="Étudiants" value="412"><BarChart :data="bars" /></StatTile>
         <StatTile label="Décisions"><StackedBar :segments="segments" /></StatTile>
-      </dl>
+      </div>
     </section>
 
     <section class="mb-8">

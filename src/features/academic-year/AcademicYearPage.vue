@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { Alert } from '@/design-system/ui/alert'
 import { type StatusVariant } from '@/design-system/ui/badge'
 import { Button } from '@/design-system/ui/button'
@@ -30,9 +31,10 @@ import {
 } from '@/features/transcript'
 import { apiErrorMessage } from '@/shared/api/errors'
 import { useCurrentAcademicYearQuery, useRolloverAcademicYearMutation } from './academic-year.queries'
-import { LEVELS } from './academic-year.types'
+import { LEVELS, type Level } from './academic-year.types'
 import { useContextStore } from './context.store'
 
+const router = useRouter()
 const context = useContextStore()
 
 const { data: currentYear, isPending } = useCurrentAcademicYearQuery()
@@ -87,6 +89,11 @@ const summaryRows = computed(() =>
 
 // Après une bascule, personne n'est inscrit : la liste des manquants est vide mais le back refuse (409).
 const hasNoDecision = computed(() => summaryRows.value.every((row) => row.total === 0))
+
+function openDecisions(level: Level) {
+  context.setLevel(level)
+  router.push({ name: 'decisions' })
+}
 
 const nextYear = computed(() => (currentYear.value ? currentYear.value.year + 1 : null))
 
@@ -159,13 +166,13 @@ async function confirmSwitch() {
       <template v-if="summaryPending">
         <Skeleton v-for="n in 5" :key="n" class="h-64" />
       </template>
-      <RouterLink
+      <button
         v-for="row in summaryRows"
         v-else
         :key="row.level"
-        :to="{ name: 'decisions' }"
-        class="surface p-5 text-foreground no-underline outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
-        @click="context.setLevel(row.level)"
+        type="button"
+        class="flex flex-col items-stretch surface p-5 text-left outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+        @click="openDecisions(row.level)"
       >
         <div class="mb-3 flex items-baseline justify-between gap-2">
           <span class="font-heading text-3xl font-bold">{{ row.level }}</span>
@@ -174,7 +181,7 @@ async function confirmSwitch() {
 
         <StackedBar v-if="row.total > 0" :segments="row.segments" />
         <p v-else class="text-muted-foreground">Aucune décision calculée.</p>
-      </RouterLink>
+      </button>
     </div>
 
     <Dialog v-model:open="switchModalOpen">

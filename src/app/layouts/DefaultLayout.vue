@@ -15,7 +15,7 @@ const showChrome = computed(() => route.meta.requiresContext !== false)
   <FullPageLoader v-if="!auth.isLoaded" />
   <div
     v-else
-    class="min-h-screen"
+    class="min-h-screen print:block"
     :class="showChrome && 'lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[16.5rem_minmax(0,1fr)]'"
   >
     <AppSidebar v-if="showChrome" />

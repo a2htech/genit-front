@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref, useTemplateRef } from 'vue'
+import { useRouter } from 'vue-router'
 import { ChevronRightIcon } from '@lucide/vue'
 import { Progress } from '@/design-system/ui/progress'
 import { Skeleton } from '@/design-system/ui/skeleton'
@@ -15,6 +16,7 @@ const props = defineProps<{
 
 const session = defineModel<ExamSession>('session', { required: true })
 
+const router = useRouter()
 const context = useContextStore()
 
 /** En début d'année, toutes les matières sont à noter : la liste ne montre que le début. */
@@ -22,8 +24,23 @@ const MAX_ROWS = 12
 const showsAll = ref(false)
 const visibleTasks = computed(() => (showsAll.value ? props.tasks : props.tasks.slice(0, MAX_ROWS)))
 
+const list = useTemplateRef('list')
+
+async function showAll() {
+  showsAll.value = true
+  // Le bouton disparaît : sans ça, le clavier repart du haut de la page.
+  await nextTick()
+  list.value?.querySelectorAll('button')[MAX_ROWS]?.focus()
+}
+
 const emptyCount = computed(() => props.tasks.filter((task) => task.state === 'none').length)
 const partialCount = computed(() => props.tasks.length - emptyCount.value)
+
+/** Un bouton, pas un lien : la saisie suit le niveau du menu, que l'adresse ne porte pas. */
+function openTask(task: ScoreTask) {
+  context.setLevel(task.level)
+  router.push({ name: 'scores', query: { subject: task.id, session: session.value } })
+}
 </script>
 
 <template>
@@ -49,13 +66,12 @@ const partialCount = computed(() => props.tasks.length - emptyCount.value)
     <p v-else-if="tasks.length === 0" class="px-4 py-12 text-center text-muted-foreground">
       Rien à saisir pour cette session.
     </p>
-    <ul v-else>
+    <ul v-else ref="list">
       <li v-for="task in visibleTasks" :key="task.id" class="border-b border-border/15 last:border-b-0">
-        <!-- La saisie suit le niveau du menu : il change avec la matière ouverte. -->
-        <RouterLink
-          :to="{ name: 'scores', query: { subject: task.id, session } }"
-          class="flex min-h-12 items-center gap-4 px-4 py-2 text-foreground no-underline ring-ring outline-none ring-inset hover:bg-muted focus-visible:ring-3 lg:px-6"
-          @click="context.setLevel(task.level)"
+        <button
+          type="button"
+          class="flex min-h-12 w-full items-center gap-4 px-4 py-2 text-left ring-ring outline-none ring-inset hover:bg-muted focus-visible:ring-3 lg:px-6"
+          @click="openTask(task)"
         >
           <span class="w-8 shrink-0 font-bold lg:w-12">{{ task.level }}</span>
           <span class="min-w-0 flex-1 font-semibold wrap-anywhere">{{ task.name }}</span>
@@ -67,16 +83,16 @@ const partialCount = computed(() => props.tasks.length - emptyCount.value)
           />
           <span class="min-w-18 text-right tabular-nums">{{ task.counts.entered }}/{{ task.counts.expected }}</span>
           <ChevronRightIcon class="size-5 shrink-0 max-sm:hidden" aria-hidden="true" />
-        </RouterLink>
+        </button>
       </li>
     </ul>
     <button
       v-if="visibleTasks.length < tasks.length"
       type="button"
       class="min-h-12 w-full border-t-2 border-border px-4 font-semibold ring-ring outline-none ring-inset hover:bg-muted focus-visible:ring-3"
-      @click="showsAll = true"
+      @click="showAll"
     >
-      Afficher les {{ tasks.length - visibleTasks.length }} autres
+      Afficher les {{ tasks.length }} matières
     </button>
   </section>
 </template>

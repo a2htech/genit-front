@@ -59,7 +59,8 @@ async function confirmDelete() {
     <Empty v-if="!debtLevel">
       <EmptyTitle>Aucune dette possible en {{ context.level }}</EmptyTitle>
       <EmptyDescription>
-        Seuls les étudiants de L2, L3 et M2 doivent des matières du niveau en dessous. Changez de niveau dans le menu.
+        Seuls les étudiants de L2, L3 et M2 doivent des matières du niveau en dessous. Choisissez-en un avec les boutons
+        L1 à M2.
       </EmptyDescription>
     </Empty>
 

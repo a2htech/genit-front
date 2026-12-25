@@ -84,10 +84,6 @@
   box-shadow: 4px 4px 0 0 var(--shadow);
 }
 
-@utility shadow-brutal-lg {
-  box-shadow: 6px 6px 0 0 var(--shadow);
-}
-
 @utility shadow-brutal-xl {
   box-shadow: 8px 8px 0 0 var(--shadow);
 }
@@ -152,7 +148,9 @@
     scroll-margin-block: 1.5rem calc(var(--dock) + 6rem);
   }
 
+  /* Téléphone couché : rien sous l'encoche. */
   body {
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
     @apply bg-background font-sans text-foreground;
   }
 

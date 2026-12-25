@@ -9,6 +9,7 @@ export {
   SEX_LABELS,
   STUDENT_STATE_LABELS,
   isStudentSortKey,
+  matchesStudent,
   studentFullName,
 } from './student.types'
 export type { AcademicStatusCode, AnnualResult, Student, StudentDetail, StudentSort } from './student.types'
