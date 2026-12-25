@@ -27,18 +27,17 @@ function confirmLevelChange() {
   <ToggleGroup
     :model-value="context.level ?? undefined"
     type="single"
-    :spacing="1.5"
     aria-label="Niveau"
-    class="lg:gap-2.5"
+    class="w-full items-stretch lg:h-full"
     @update:model-value="(level) => level && selectLevel(level as Level)"
   >
-    <!-- Des touches de clavier : celle du niveau ouvert reste enfoncée. -->
+    <!-- Les mêmes cases que le menu du bas : le bleu dit où on est. -->
     <ToggleGroupItem
       v-for="l in LEVELS"
       :key="l.value"
       :value="l.value"
       :title="l.label"
-      class="mb-1.5 w-11 rounded-[0.6rem] px-0 text-foreground shadow-[0_0.4rem_0_var(--warning)] transition-[translate,box-shadow] duration-100 hover:translate-y-0.5 hover:bg-card hover:shadow-[0_0.28rem_0_var(--warning)] focus-visible:ring-accent active:translate-y-1.25 active:shadow-[0_0.1rem_0_var(--warning)] data-[state=on]:translate-y-1.25 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:shadow-[0_0.1rem_0_var(--warning)] lg:w-13.5"
+      class="h-11.5 flex-1 border-r-2 border-border bg-transparent px-0 text-lg font-medium ring-inset last:border-r-0 focus-visible:ring-ring data-[state=on]:bg-primary data-[state=on]:font-semibold data-[state=on]:text-primary-foreground data-[state=on]:shadow-[inset_0_-0.25rem_0_var(--foreground)] data-[state=on]:focus-visible:ring-accent lg:h-auto lg:w-20 lg:flex-none lg:text-xl lg:last:border-r-2 lg:data-[state=on]:shadow-[inset_0_-0.375rem_0_var(--foreground)]"
     >
       {{ l.value }}
     </ToggleGroupItem>
