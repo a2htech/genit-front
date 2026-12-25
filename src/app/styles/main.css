@@ -3,7 +3,7 @@
 @import 'shadcn-vue/tailwind.css';
 
 @custom-variant dark (&:is(.dark *));
-@custom-variant short (@media (max-height: 32rem));
+@custom-variant short (@media (max-height: 32rem) and (min-width: 40rem));
 
 /* Brun, bleu, menthe, mauve. Le rouge ne sert qu'aux alertes, jamais à un petit texte : il s'y lit mal. */
 :root {
@@ -144,7 +144,9 @@
     }
   }
 
+  /* Téléphone couché : rien sous l'encoche. */
   body {
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
     @apply bg-background font-sans text-base tracking-[-0.01em] text-foreground;
   }
 

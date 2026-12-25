@@ -206,7 +206,12 @@ async function save() {
 
     <PageAction v-if="isDirty">
       <p class="flex-1 self-center px-4 leading-snug font-semibold lg:px-8">Modifications non enregistrées</p>
-      <Button variant="ghost" emphasis="compact" class="h-auto px-5 text-background" @click="resetDraft">
+      <Button
+        variant="ghost"
+        emphasis="compact"
+        class="h-auto px-5 text-background hover:text-foreground focus-visible:ring-accent focus-visible:ring-inset"
+        @click="resetDraft"
+      >
         Annuler
       </Button>
       <PageActionButton filled :disabled="assignMutation.isPending.value" @click="save">

@@ -28,7 +28,7 @@ import {
 import { ToggleGroup, ToggleGroupItem } from '@/design-system/ui/toggle-group'
 import { useContextStore } from '@/features/academic-year'
 import { usePermissions } from '@/features/auth'
-import { studentFullName, useStudentsQuery, type AnnualResult } from '@/features/student'
+import { matchesStudent, useStudentsQuery, type AnnualResult } from '@/features/student'
 import { apiErrorMessage } from '@/shared/api/errors'
 import { formatSubjectName } from '@/shared/utils/format'
 import { downloadDecisionLists, downloadTranscriptsArchive, type DecisionListsFormat } from './transcript.api'
@@ -106,17 +106,16 @@ function selectList(value: unknown) {
 const search = ref('')
 
 // Le back trie par nom, comme dans le fichier exporté.
-const rows = computed(() => {
-  const term = search.value.toLowerCase().trim()
-  return (annualResults.value ?? [])
+const rows = computed(() =>
+  (annualResults.value ?? [])
     .map((result) => ({
       result,
       list: decisionListOf(result),
       student: studentsById.value.get(result.student_id) ?? null,
     }))
     .filter((row) => selected.value === 'all' || row.list === selected.value)
-    .filter((row) => !term || (row.student ? studentFullName(row.student) : '').toLowerCase().includes(term))
-})
+    .filter(({ student }) => (student ? matchesStudent(student, search.value) : !search.value.trim())),
+)
 const showsList = computed(() => selected.value === 'all')
 const showsDebts = computed(() => selected.value !== 'admitted')
 const columnCount = computed(() => 2 + Number(showsList.value) + Number(showsDebts.value))
@@ -151,7 +150,10 @@ function openTranscript(studentId: number) {
       </Button>
     </div>
 
-    <Alert v-if="errorMessage" variant="destructive" class="mb-4">{{ errorMessage }}</Alert>
+    <!-- Suit le défilement : le bouton d'export, dans la barre du bas, reste toujours à portée. -->
+    <div v-if="errorMessage" class="sticky top-4 z-20 mb-4 bg-background">
+      <Alert variant="destructive">{{ errorMessage }}</Alert>
+    </div>
 
     <template v-if="isPending">
       <Skeleton class="h-15" />

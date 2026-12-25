@@ -14,11 +14,11 @@ import {
   type StoreScoresPayload,
 } from './score.api'
 import {
+  leftToGrade,
   progressState,
   sessionProgress,
   type DeliberationTarget,
   type ExamSession,
-  type ProgressState,
   type ScoreTask,
 } from './score.types'
 
@@ -55,7 +55,7 @@ export function useScoreProgressQuery(options: { enabled?: Ref<boolean>; staleTi
 export function useScoreTasks(session: MaybeRefOrGetter<ExamSession>, options: { staleTime?: number } = {}) {
   const { can } = usePermissions()
   const enabled = computed(() => can('scores.manage-all'))
-  const { data, isPending } = useScoreProgressQuery({ ...options, enabled })
+  const { data, isPending, isLoadingError, error } = useScoreProgressQuery({ ...options, enabled })
   // La page de saisie remplit le même cache, pour un enseignant aussi.
   const progress = computed(() => (enabled.value && data.value) || [])
 
@@ -72,11 +72,9 @@ export function useScoreTasks(session: MaybeRefOrGetter<ExamSession>, options: {
       }
     }),
   )
-  const inState = (state: ProgressState) => subjects.value.filter((s) => s.state === state)
-  /** Ce qu'il reste à saisir : les matières sans aucune note, puis les incomplètes. */
-  const tasks = computed(() => [...inState('none'), ...inState('partial')])
+  const tasks = computed(() => leftToGrade(subjects.value, (subject) => subject.state))
 
-  return { tasks, isPending }
+  return { tasks, isPending, isLoadingError, error }
 }
 
 /** Une note modifiée change la liste de la matière et l'avancement affiché partout. */

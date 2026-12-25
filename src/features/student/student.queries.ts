@@ -10,6 +10,7 @@ import {
   updateStudent,
 } from './student.api'
 import {
+  matchesStudent,
   sortStudents,
   type ArchivedStudentFilters,
   type StudentFormValues,
@@ -40,11 +41,7 @@ export function useStudentsQuery() {
 export function useFilteredStudents(search: Ref<string>, sort: Ref<StudentSort>) {
   const query = useStudentsQuery()
   const filtered = computed(() => {
-    const term = search.value.toLowerCase().trim()
-    const list = query.data.value ?? []
-    const matching = term
-      ? list.filter((s) => `${s.first_name} ${s.last_name ?? ''} ${s.id}`.toLowerCase().includes(term))
-      : list
+    const matching = (query.data.value ?? []).filter((student) => matchesStudent(student, search.value))
     return sortStudents(matching, sort.value)
   })
   return { ...query, filtered }

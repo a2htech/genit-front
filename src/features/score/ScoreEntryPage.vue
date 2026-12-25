@@ -43,7 +43,7 @@ import {
   useSaveScoresMutation,
   useScoreProgressQuery,
 } from './score.queries'
-import { isDeliberated, progressState, sessionProgress, type ExamSession } from './score.types'
+import { isDeliberated, leftToGrade, progressState, sessionProgress, type ExamSession } from './score.types'
 
 const route = useRoute()
 const context = useContextStore()
@@ -87,15 +87,12 @@ const deleteMutation = useDeleteScoreMutation(subjectId)
 const progressBySubject = computed(
   () => new Map((progress.value ?? []).map((p) => [p.subject_id, sessionProgress(p, session.value)])),
 )
-/** Les matières sans aucune note d'abord, puis les incomplètes, chacune dans l'ordre du programme. */
-const todoSubjects = computed(() => {
-  const inState = (state: string) =>
-    subjects.value.filter((s) => {
-      const counts = progressBySubject.value.get(s.id)
-      return counts && progressState(counts) === state
-    })
-  return [...inState('none'), ...inState('partial')]
-})
+const todoSubjects = computed(() =>
+  leftToGrade(subjects.value, (subject) => {
+    const counts = progressBySubject.value.get(subject.id)
+    return counts && progressState(counts)
+  }),
+)
 const nextSubject = computed(() => todoSubjects.value.find((s) => s.id !== subjectId.value) ?? null)
 
 /** Étudiants ajoutés manuellement (rattrapage volontaire), en plus de la liste retournée par le back. */

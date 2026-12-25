@@ -72,6 +72,11 @@ export function progressState({ expected, entered }: SessionProgress): ProgressS
   return entered < expected ? 'partial' : 'complete'
 }
 
+/** Ce qu'il reste à saisir : les matières sans aucune note, puis les incomplètes. */
+export function leftToGrade<T>(items: T[], stateOf: (item: T) => ProgressState | undefined): T[] {
+  return (['none', 'partial'] as const).flatMap((state) => items.filter((item) => stateOf(item) === state))
+}
+
 /** Une matière vue dans une session, avec ce qui y est déjà noté. */
 export interface ScoreTask {
   id: number

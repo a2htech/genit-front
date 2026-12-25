@@ -101,6 +101,16 @@ export function studentFullName(s: { first_name: string; last_name: string | nul
   return `${s.first_name} ${s.last_name ?? ''}`.trim()
 }
 
+/** Mot par mot : les listes affichent « NOM Prénom », on doit pouvoir le taper dans les deux sens. */
+export function matchesStudent(student: Student, search: string): boolean {
+  const text = `${studentFullName(student)} ${student.id}`.toLowerCase()
+  return search
+    .toLowerCase()
+    .trim()
+    .split(/\s+/)
+    .every((word) => text.includes(word))
+}
+
 export type StudentSortKey = 'id' | 'name' | 'birthday' | 'state' | 'registered'
 export type SortDir = 'asc' | 'desc'
 

@@ -20,12 +20,22 @@ const { data: currentYear } = useCurrentAcademicYearQuery()
 const { adminPages, activePage } = useNavigation()
 
 const isAdminActive = computed(() => adminPages.value.some((page) => page.name === activePage.value))
+
+const focusMenu = () => document.getElementById('bottom-bar')?.focus()
 </script>
 
 <template>
   <header
     class="flex flex-wrap items-center gap-2 pt-2.5 lg:h-20 lg:flex-nowrap lg:items-stretch lg:gap-0 lg:border-b-2 lg:border-border lg:pt-0"
   >
+    <!-- Le menu est en bas : au clavier, ce bouton évite de traverser toute la page. -->
+    <button
+      type="button"
+      class="fixed -top-20 left-4 z-50 border-2 border-border bg-accent px-4 py-2 font-semibold text-accent-foreground outline-none focus:top-2 focus-visible:ring-3 focus-visible:ring-ring"
+      @click="focusMenu"
+    >
+      Aller au menu
+    </button>
     <RouterLink
       :to="{ name: 'dashboard' }"
       class="mr-auto flex items-center pl-4 font-heading text-[2.4rem] leading-none font-semibold tracking-[-0.075em] text-foreground no-underline sm:pl-6 lg:mr-0 lg:pr-10 lg:pl-12 lg:text-[2.9rem]"
@@ -63,7 +73,7 @@ const isAdminActive = computed(() => adminPages.value.some((page) => page.name =
           <RouterLink
             :to="{ name: page.name }"
             :aria-current="page.name === activePage ? 'page' : undefined"
-            class="text-foreground no-underline aria-[current=page]:bg-muted"
+            class="text-foreground no-underline not-focus:aria-[current=page]:bg-muted"
           >
             <component :is="page.icon" class="size-5" aria-hidden="true" />
             <span>

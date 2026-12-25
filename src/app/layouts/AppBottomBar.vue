@@ -14,14 +14,19 @@ const remainingSubjects = computed(() => tasks.value.filter((task) => task.level
 
 <template>
   <footer
-    class="sticky bottom-0 z-30 flex flex-col border-t-2 border-border bg-background pb-[env(safe-area-inset-bottom,0px)] lg:flex-row short:flex-row"
+    id="bottom-bar"
+    tabindex="-1"
+    class="sticky bottom-0 z-30 flex flex-col border-t-2 border-border bg-background pb-[env(safe-area-inset-bottom,0px)] lg:flex-row print:hidden short:flex-row short:flex-wrap-reverse"
   >
     <!-- Rempli par PageAction. Avant le menu dans la page : Tab y mène dès la fin du contenu. -->
     <div
       id="page-action"
       class="flex min-h-11 bg-foreground text-background empty:max-lg:hidden lg:order-last lg:flex-1 short:order-last short:flex-1"
     />
-    <nav aria-label="Menu principal" class="grid auto-cols-fr grid-flow-col lg:w-140 xl:w-180 short:flex-1">
+    <nav
+      aria-label="Menu principal"
+      class="grid auto-cols-fr grid-flow-col lg:w-140 xl:w-180 short:min-w-80 short:flex-1"
+    >
       <RouterLink
         v-for="page in pages"
         :key="page.name"

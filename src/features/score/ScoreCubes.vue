@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/design-system/ui/tooltip'
 import { LEVELS } from '@/features/academic-year'
-import ScoreTaskLink from './ScoreTaskLink.vue'
+import ScoreTaskButton from './ScoreTaskButton.vue'
 import type { ScoreTask } from './score.types'
 
 const props = defineProps<{ tasks: ScoreTask[] }>()
@@ -26,10 +26,10 @@ const tallest = computed(() => Math.max(1, ...piles.value.map(({ tasks }) => tas
         <span class="mt-3 text-center text-xl font-semibold">{{ pile.level }}</span>
         <Tooltip v-for="task in pile.tasks" :key="task.id">
           <TooltipTrigger as-child>
-            <ScoreTaskLink
+            <ScoreTaskButton
               :task="task"
               tabindex="-1"
-              class="relative block h-[calc(var(--cube)*0.564)] transition-[translate] duration-150 hover:z-10 hover:-translate-x-2"
+              class="relative h-[calc(var(--cube)*0.564)] transition-[translate] duration-150 hover:z-10 hover:-translate-x-2"
             >
               <svg
                 viewBox="-1 -1 88.6 102"
@@ -42,7 +42,7 @@ const tallest = computed(() => Math.max(1, ...piles.value.map(({ tasks }) => tas
                 />
                 <path class="fill-foreground" d="M86.6 25 43.3 50V100L86.6 75Z" />
               </svg>
-            </ScoreTaskLink>
+            </ScoreTaskButton>
           </TooltipTrigger>
           <TooltipContent side="left" class="gap-2 text-base">
             <span class="font-semibold">{{ task.name }}</span> {{ task.counts.entered }}/{{ task.counts.expected }}
