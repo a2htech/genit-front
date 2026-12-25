@@ -32,9 +32,9 @@ import { studentFullName, type Student } from '@/features/student'
 import { apiErrorMessage } from '@/shared/api/errors'
 import { registerUnsavedGuard } from '@/shared/lib/unsaved-changes'
 import { formatScore, formatSubjectName, isFailingScore } from '@/shared/utils/format'
-import RetakeStudentCombobox from './RetakeStudentCombobox.vue'
 import ScoreEntryFilters from './ScoreEntryFilters.vue'
 import ScoreTodoList from './ScoreTodoList.vue'
+import VoluntaryStudentCombobox from './VoluntaryStudentCombobox.vue'
 import { downloadScoreSheet } from './score.api'
 import {
   useDeleteScoreMutation,
@@ -94,7 +94,7 @@ const todoSubjects = computed(() =>
 )
 const nextSubject = computed(() => todoSubjects.value.find((s) => s.id !== subjectId.value) ?? null)
 
-/** Étudiants ajoutés manuellement (rattrapage volontaire), en plus de la liste retournée par le back. */
+/** Étudiants ajoutés à la main : ils ont déjà la matière et la repassent par choix. */
 const addedStudents = ref<Student[]>([])
 
 /** Brouillon local des notes saisies ou corrigées, tant qu'elles n'ont pas été envoyées. */
@@ -115,16 +115,13 @@ const rows = computed(() => {
     student: s,
     existing: s.score,
     isAdded: false,
-    isOptional: s.acquired_before,
+    acquiredBefore: s.acquired_before,
   }))
-  if (!isRattrapage.value) return base
-  const added = addedStudents.value.map((s) => ({
-    studentId: s.id,
-    student: s,
-    existing: null,
-    isAdded: true,
-    isOptional: false,
-  }))
+  // Juste après l'enregistrement, un ajouté est déjà dans la liste du back.
+  const listedIds = new Set(base.map((row) => row.studentId))
+  const added = addedStudents.value
+    .filter((s) => !listedIds.has(s.id))
+    .map((s) => ({ studentId: s.id, student: s, existing: null, isAdded: true, acquiredBefore: false }))
   return [...base, ...added]
 })
 type ScoreRow = (typeof rows)['value'][number]
@@ -158,8 +155,7 @@ const needsAttention = (row: ScoreRow) => isAbsent(row) || isFailingScore(curren
 // Une ligne ABS (note enregistrée à vide) compte comme saisie, au même titre qu'une note chiffrée.
 const isFilled = (row: ScoreRow) => row.existing !== null || currentValue(row) !== null
 const filledCount = computed(() => rows.value.filter(isFilled).length)
-/** Une case vide attend une note, sauf si l'étudiant a déjà acquis la matière : il la repasse par choix. */
-const missingRows = computed(() => rows.value.filter((r) => !isFilled(r) && !r.isOptional))
+const missingRows = computed(() => rows.value.filter((r) => !isFilled(r)))
 const absentCount = computed(() => rows.value.filter(isAbsent).length)
 
 /** Lignes touchées dont la valeur diffère de l'enregistré : création, correction ou effacement. */
@@ -207,8 +203,8 @@ onUnmounted(unregisterGuard)
 
 async function save() {
   if (!subjectId.value || classYear.value === null || !hasPendingChanges.value || hasOutOfRange.value) return
-  // Une case vide attendue part aussi dans le lot : le back crée alors une note nulle, une absence.
-  const created = rows.value.filter((row) => !row.existing && (currentValue(row) !== null || !row.isOptional))
+  // Une case vide part aussi dans le lot : le back crée alors une note nulle, une absence.
+  const created = rows.value.filter((row) => !row.existing)
   const updated = pendingChanges.value.filter(({ row }) => row.existing)
   errorMessage.value = null
   try {
@@ -358,7 +354,7 @@ async function exportScores(subjectId?: number) {
                     <span class="font-bold">{{ row.student.last_name }}</span> {{ row.student.first_name }}
                     <Badge v-if="row.student.class !== context.level" class="ml-2">{{ row.student.class }}</Badge>
                     <Badge v-if="row.isAdded" variant="accent" class="ml-2">Ajouté</Badge>
-                    <p v-if="row.isOptional" class="mt-0.5 text-sm text-muted-foreground">
+                    <p v-if="row.acquiredBefore" class="mt-0.5 text-sm text-muted-foreground">
                       Déjà acquise : la repasser est au choix.
                     </p>
                     <template v-if="row.existing && isDeliberated(row.existing)">
@@ -419,11 +415,13 @@ async function exportScores(subjectId?: number) {
               </template>
             </template>
           </TableBody>
-          <TableFooter v-if="isRattrapage">
+          <TableFooter v-if="subjectId">
             <TableRow>
               <TableCell colspan="2" class="px-4 sm:px-6">
-                <RetakeStudentCombobox
+                <VoluntaryStudentCombobox
+                  :key="`${subjectId}-${session}`"
                   :subject-id="subjectId"
+                  :session="session"
                   :excluded-ids="addedStudents.map((s) => s.id)"
                   @add="addStudent"
                 />

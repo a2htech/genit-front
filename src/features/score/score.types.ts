@@ -38,7 +38,7 @@ export interface SubjectEligibleStudent {
   last_name: string
   class: Level
   cohort_year: number | null
-  /** Matière acquise une année précédente : la repasser est volontaire, une note vide n'est pas un manque. */
+  /** Matière acquise une année précédente : l'étudiant la repasse par choix. */
   acquired_before: boolean
   score: Score | null
 }

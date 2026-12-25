@@ -7,8 +7,8 @@ import {
   deliberateScore,
   fetchCurrentYearRetakeScore,
   fetchEligibleStudents,
-  fetchRetakeEligibleStudents,
   fetchScoreProgress,
+  fetchVoluntaryStudents,
   storeScoresForSubject,
   updateScore,
   type StoreScoresPayload,
@@ -22,22 +22,25 @@ import {
   type ScoreTask,
 } from './score.types'
 
-function eligibleStudentsKey(subjectId: number | null) {
-  return ['subjects', subjectId, 'eligible-students'] as const
+/** Préfixe de la liste de saisie et des recherches d'étudiants à ajouter. */
+function subjectStudentsKey(subjectId: number | null) {
+  return ['subjects', subjectId] as const
 }
 
 export function useEligibleStudentsQuery(subjectId: Ref<number | null>) {
   return useQuery({
-    queryKey: computed(() => eligibleStudentsKey(subjectId.value)),
+    queryKey: computed(() => [...subjectStudentsKey(subjectId.value), 'eligible-students'] as const),
     queryFn: () => fetchEligibleStudents(subjectId.value!),
     enabled: computed(() => subjectId.value !== null),
   })
 }
 
-export function useRetakeEligibleStudentsQuery(subjectId: Ref<number | null>, name: Ref<string>) {
+export function useVoluntaryStudentsQuery(subjectId: Ref<number | null>, session: Ref<ExamSession>, name: Ref<string>) {
   return useQuery({
-    queryKey: computed(() => ['subjects', subjectId.value, 'retake-eligible-students', name.value] as const),
-    queryFn: () => fetchRetakeEligibleStudents(subjectId.value!, name.value),
+    queryKey: computed(
+      () => [...subjectStudentsKey(subjectId.value), 'voluntary-students', session.value, name.value] as const,
+    ),
+    queryFn: () => fetchVoluntaryStudents(subjectId.value!, session.value, name.value),
     enabled: computed(() => subjectId.value !== null),
     placeholderData: keepPreviousData,
   })
@@ -76,12 +79,12 @@ export function useScoreTasks(session: MaybeRefOrGetter<ExamSession>, options: {
   return { subjects, tasks, isPending, isLoadingError, error }
 }
 
-/** Une note modifiée change la liste de la matière et l'avancement affiché partout. */
+/** Une note modifiée change les listes de la matière et l'avancement affiché partout. */
 function useInvalidateScores() {
   const queryClient = useQueryClient()
   return (subjectId: number | null) =>
     Promise.all([
-      queryClient.invalidateQueries({ queryKey: eligibleStudentsKey(subjectId) }),
+      queryClient.invalidateQueries({ queryKey: subjectStudentsKey(subjectId) }),
       queryClient.invalidateQueries({ queryKey: scoreProgressKey }),
     ])
 }
