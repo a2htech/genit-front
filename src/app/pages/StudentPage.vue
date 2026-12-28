@@ -20,6 +20,7 @@ import {
   studentFullName,
   useDeleteStudentMutation,
   useStudentQuery,
+  type StudentDetail,
 } from '@/features/student'
 import { TranscriptGrades } from '@/features/transcript'
 import { apiErrorMessage } from '@/shared/api/errors'
@@ -127,6 +128,12 @@ const sections = computed<{ title: string; rows: InfoRow[] }[]>(() => {
   ]
 })
 
+/** Un bouton, pas un lien : le bulletin suit le niveau du menu, que l'adresse ne porte pas. */
+function openTranscript(s: StudentDetail) {
+  context.setLevel(s.class)
+  router.push({ name: 'transcript', params: { studentId: s.id } })
+}
+
 const formOpen = ref(false)
 
 const deleteOpen = ref(false)
@@ -195,15 +202,8 @@ async function confirmDelete() {
           <Button v-if="isCurrent && can('students.manage')" variant="secondary" @click="formOpen = true">
             <PencilIcon /> Éditer
           </Button>
-          <!-- Le bulletin suit le niveau du contexte : ailleurs, il afficherait le mauvais niveau. -->
-          <Button
-            v-if="isCurrent && can('transcripts.view') && student.class === context.level"
-            variant="secondary"
-            as-child
-          >
-            <RouterLink :to="{ name: 'transcript', params: { studentId: student.id } }">
-              <FileTextIcon /> Voir le bulletin
-            </RouterLink>
+          <Button v-if="isCurrent && can('transcripts.view')" variant="secondary" @click="openTranscript(student)">
+            <FileTextIcon /> Voir le bulletin
           </Button>
           <Button v-if="isCurrent && can('students.manage')" variant="secondary" @click="askDelete">
             <Trash2Icon /> Supprimer
