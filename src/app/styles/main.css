@@ -110,11 +110,6 @@
   @apply bg-destructive/10 px-1.5 font-semibold inset-ring-2 inset-ring-destructive;
 }
 
-/* Des hachures, pour que « sous réserve » se reconnaisse aussi sans la couleur. */
-@utility hatch {
-  background-image: repeating-linear-gradient(135deg, var(--border) 0 2px, var(--warning) 2px 7px);
-}
-
 /* Diagonal hatch instead of a soft pulse: bg-muted ≈ bg-background here, so opacity alone is invisible. */
 @utility skeleton-stripes {
   background-image: repeating-linear-gradient(

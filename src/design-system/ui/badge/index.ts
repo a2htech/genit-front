@@ -6,7 +6,7 @@ export { default as Badge } from './Badge.vue'
 /** Un statut se lit au texte ; sa couleur le rappelle, la même dans les barres et leurs légendes. */
 export const STATUS_FILLS = {
   success: 'bg-success',
-  warning: 'hatch',
+  warning: 'bg-warning',
   failure: 'bg-critical',
   neutral: 'bg-card',
   alert: 'bg-destructive',
