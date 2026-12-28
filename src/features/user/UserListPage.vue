@@ -9,13 +9,14 @@ import { Empty, EmptyDescription, EmptyTitle } from '@/design-system/ui/empty'
 import { SearchField } from '@/design-system/ui/search-field'
 import { Skeleton } from '@/design-system/ui/skeleton'
 import { ToggleGroup, ToggleGroupItem } from '@/design-system/ui/toggle-group'
-import { LEVELS, useContextStore, type Level } from '@/features/academic-year'
-import { teacherLabel, useTeachingUnitsQuery, type Subject } from '@/features/teaching-unit'
+import { LEVELS, useContextStore, useCurrentAcademicYearQuery, type Level } from '@/features/academic-year'
+import { isRetiredIn, teacherLabel, useTeachingUnitsQuery, type Subject } from '@/features/teaching-unit'
 import { apiErrorMessage } from '@/shared/api/errors'
 import { useAssignSubjectsMutation, useUsersQuery } from './user.queries'
 import { canTeach, ROLE_LABELS } from './user.types'
 
 const context = useContextStore()
+const { data: currentYear } = useCurrentAcademicYearQuery()
 const { data: users, isPending } = useUsersQuery()
 const assignMutation = useAssignSubjectsMutation()
 const errorMessage = ref<string | null>(null)
@@ -194,6 +195,9 @@ async function save() {
               >
                 <Checkbox :model-value="row.checked" @update:model-value="(v) => toggle(row.subject.id, v === true)" />
                 <span class="flex-1">{{ row.subject.name }}</span>
+                <Badge v-if="currentYear && isRetiredIn(row.subject, currentYear.year)" variant="warning">
+                  Plus enseignée
+                </Badge>
                 <Badge v-if="row.holder?.warning" variant="warning">{{ row.holder.label }}</Badge>
                 <span v-else-if="row.holder" class="text-muted-foreground">{{ row.holder.label }}</span>
               </label>
