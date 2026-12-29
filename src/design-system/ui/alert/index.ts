@@ -12,7 +12,7 @@ export const alertVariants = cva(
     variants: {
       variant: {
         default: 'border-border bg-card text-card-foreground',
-        destructive: 'border-destructive bg-destructive/10 text-destructive',
+        destructive: 'border-destructive bg-destructive/10 text-foreground',
         warning: 'border-warning bg-warning/15 text-foreground',
       },
     },

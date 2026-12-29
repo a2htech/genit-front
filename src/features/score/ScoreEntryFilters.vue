@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { CheckIcon, ChevronDownIcon } from '@lucide/vue'
-import { Button } from '@/design-system/ui/button'
+import { ChevronDownIcon } from '@lucide/vue'
 import {
   Combobox,
   ComboboxAnchor,
@@ -9,18 +8,19 @@ import {
   ComboboxGroup,
   ComboboxInput,
   ComboboxItem,
-  ComboboxItemIndicator,
   ComboboxList,
   ComboboxTrigger,
   ComboboxViewport,
 } from '@/design-system/ui/combobox'
 import { Skeleton } from '@/design-system/ui/skeleton'
-import { ToggleGroup, ToggleGroupItem } from '@/design-system/ui/toggle-group'
 import type { Subject, TeachingUnit } from '@/features/teaching-unit'
-import type { ExamSession } from './score.types'
+import { formatSubjectName } from '@/shared/utils/format'
+import { progressState, type ExamSession, type SessionProgress } from './score.types'
+import SessionToggle from './SessionToggle.vue'
 
 const props = defineProps<{
   units: TeachingUnit[]
+  progress: Map<number, SessionProgress>
   pending: boolean
 }>()
 
@@ -31,17 +31,21 @@ const currentSubject = computed(
   () => props.units.flatMap((u) => u.subjects).find((s) => s.id === subjectId.value) ?? null,
 )
 
-function onSessionChange(value: unknown) {
-  if (!value) return
-  session.value = value as ExamSession
+/** Une matière encore à saisir montre son compte, les autres un simple mot. */
+function progressLabel(subject: Subject): { text: string; isOpen: boolean } | null {
+  const progress = props.progress.get(subject.id)
+  if (!progress) return null
+  const state = progressState(progress)
+  if (state === 'complete') return { text: '✓ complète', isOpen: false }
+  if (state === 'empty') return { text: 'personne', isOpen: false }
+  return { text: `${progress.entered}/${progress.expected}`, isOpen: true }
 }
 </script>
 
 <template>
-  <div class="mb-5.5 flex flex-wrap gap-4">
-    <div>
-      <div class="mb-1.5 text-xs font-bold tracking-wide uppercase">Matière</div>
-      <Skeleton v-if="pending" class="h-9 w-65" />
+  <div class="flex min-h-20 flex-wrap items-center gap-x-6 gap-y-2.5 border-b-2 border-border px-4 py-3.5 sm:px-6">
+    <div class="min-w-0 flex-[1_1_15rem]">
+      <Skeleton v-if="pending" class="h-9 max-w-80" />
       <Combobox
         v-else
         :model-value="currentSubject"
@@ -50,32 +54,43 @@ function onSessionChange(value: unknown) {
       >
         <ComboboxAnchor as-child>
           <ComboboxTrigger as-child>
-            <Button variant="outline" emphasis="compact" role="combobox" class="min-w-65 justify-between gap-2 bg-card">
-              {{ currentSubject?.name ?? 'Sélectionner une matière' }}
-              <ChevronDownIcon class="size-4 shrink-0 opacity-50" />
-            </Button>
+            <button
+              type="button"
+              role="combobox"
+              aria-label="Matière"
+              class="flex min-h-11 items-center gap-2.5 text-left font-heading text-2xl leading-tight font-bold tracking-tight decoration-2 underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              {{ currentSubject ? formatSubjectName(currentSubject.name) : 'Sélectionner une matière' }}
+              <ChevronDownIcon class="size-6 shrink-0" aria-hidden="true" />
+            </button>
           </ComboboxTrigger>
         </ComboboxAnchor>
-        <ComboboxList align="start" class="w-75">
+        <ComboboxList align="start" class="max-h-100 w-104 max-w-[calc(100vw-2rem)]">
           <ComboboxInput placeholder="Rechercher une matière…" />
-          <ComboboxViewport>
+          <ComboboxViewport class="max-h-88">
             <ComboboxEmpty>Aucune matière trouvée.</ComboboxEmpty>
             <ComboboxGroup v-for="unit in units" :key="unit.id" :heading="`${unit.code} — ${unit.name}`">
-              <ComboboxItem v-for="s in unit.subjects" :key="s.id" :value="s">
-                {{ s.name }}
-                <ComboboxItemIndicator><CheckIcon /></ComboboxItemIndicator>
+              <ComboboxItem
+                v-for="s in unit.subjects"
+                :key="s.id"
+                :value="s"
+                :text-value="s.name"
+                class="gap-4 pr-2.5 data-[state=checked]:font-bold"
+              >
+                <span class="min-w-0 flex-1">{{ formatSubjectName(s.name) }}</span>
+                <span
+                  v-if="progressLabel(s)"
+                  class="shrink-0 text-sm tabular-nums"
+                  :class="progressLabel(s)?.isOpen ? 'font-bold' : 'font-medium text-muted-foreground'"
+                >
+                  {{ progressLabel(s)?.text }}
+                </span>
               </ComboboxItem>
             </ComboboxGroup>
           </ComboboxViewport>
         </ComboboxList>
       </Combobox>
     </div>
-    <div>
-      <div class="mb-1.5 text-xs font-bold tracking-wide uppercase">Session</div>
-      <ToggleGroup :model-value="session" type="single" variant="outline" @update:model-value="onSessionChange">
-        <ToggleGroupItem value="normale">Normale</ToggleGroupItem>
-        <ToggleGroupItem value="rattrapage">Rattrapage</ToggleGroupItem>
-      </ToggleGroup>
-    </div>
+    <SessionToggle v-model="session" />
   </div>
 </template>

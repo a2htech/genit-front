@@ -57,11 +57,12 @@ function openResult(target: unknown) {
 <template>
   <button
     type="button"
-    class="flex items-center gap-2 border-2 border-border bg-card px-3 py-1.5 text-xs font-bold whitespace-nowrap text-muted-foreground shadow-brutal-sm transition-transform duration-100 hover:translate-x-0.5 hover:translate-y-0.5 hover:text-foreground hover:shadow-none"
+    class="flex h-11 w-full items-center justify-center gap-2.5 border-2 border-border bg-card px-3 font-medium outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
     @click="open = true"
   >
-    <SearchIcon class="size-3.5" /> Rechercher
-    <kbd class="border border-border px-1 font-sans text-[10px]">{{ shortcut }}</kbd>
+    <SearchIcon class="size-5" aria-hidden="true" />
+    <span class="max-lg:sr-only">Rechercher</span>
+    <kbd class="ml-auto font-sans text-sm font-semibold max-lg:hidden">{{ shortcut }}</kbd>
   </button>
 
   <Dialog v-model:open="open">
@@ -94,7 +95,7 @@ function openResult(target: unknown) {
               >
                 <span class="flex-1 font-bold">{{ studentFullName(s) }}</span>
                 <Badge v-if="s.archived">Archivé(e)</Badge>
-                <span class="text-xs text-muted-foreground">
+                <span class="text-sm text-muted-foreground">
                   {{ s.class }} · {{ formatAcademicYear(s.class_year) }}
                 </span>
               </ComboboxItem>
@@ -108,7 +109,7 @@ function openResult(target: unknown) {
               >
                 <span class="flex-1 font-bold">{{ s.name }}</span>
                 <Badge v-if="currentYear && isRetiredIn(s, currentYear.year)" variant="warning">Plus enseignée</Badge>
-                <span class="text-xs text-muted-foreground">
+                <span class="text-sm text-muted-foreground">
                   {{ s.teaching_unit.class }} · S{{ s.teaching_unit.semester }} · {{ s.teaching_unit.code }}
                 </span>
               </ComboboxItem>

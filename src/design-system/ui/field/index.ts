@@ -1,7 +1,7 @@
 import type { VariantProps } from 'class-variance-authority'
 import { cva } from 'class-variance-authority'
 
-export const fieldVariants = cva('group/field flex w-full gap-2 data-[invalid=true]:text-destructive', {
+export const fieldVariants = cva('group/field flex w-full gap-2', {
   variants: {
     orientation: {
       vertical: 'flex-col *:w-full [&>.sr-only]:w-auto',

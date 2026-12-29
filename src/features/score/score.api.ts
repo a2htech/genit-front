@@ -3,15 +3,27 @@ import { apiClient } from '@/shared/api/client'
 import { downloadFile } from '@/shared/api/download'
 import type { Level } from '@/features/academic-year'
 import type { Student } from '@/features/student'
-import { SESSION_CODE, type ExamSession, type Score, type SubjectEligibleStudents } from './score.types'
+import {
+  SESSION_CODE,
+  type ExamSession,
+  type Score,
+  type SubjectEligibleStudents,
+  type SubjectScoreProgress,
+} from './score.types'
 
 export async function fetchEligibleStudents(subjectId: number): Promise<SubjectEligibleStudents> {
   const { data } = await apiClient.get<{ data: SubjectEligibleStudents }>(`/subjects/${subjectId}/eligible-students`)
   return data.data
 }
 
-export async function fetchRetakeEligibleStudents(subjectId: number, name: string): Promise<Student[]> {
-  const { data } = await apiClient.get<{ data: Student[] }>(`/subjects/${subjectId}/retake-eligible-students`, {
+/** Ceux qui ont déjà la matière et peuvent la repasser par choix dans cette session. */
+export async function fetchVoluntaryStudents(
+  subjectId: number,
+  session: ExamSession,
+  name: string,
+): Promise<Student[]> {
+  const route = session === 'normale' ? 'regular-eligible-students' : 'retake-eligible-students'
+  const { data } = await apiClient.get<{ data: Student[] }>(`/subjects/${subjectId}/${route}`, {
     params: name ? { name } : undefined,
   })
   return data.data
@@ -64,6 +76,12 @@ export async function fetchCurrentYearRetakeScore(studentId: number, subjectId: 
 /** Remplace `score` et laisse `original` intact ; le back recalcule le résultat de la matière. */
 export async function deliberateScore(id: number, score: number): Promise<Score> {
   const { data } = await apiClient.put<{ data: Score }>(`/scores/${id}/deliberation`, { score })
+  return data.data
+}
+
+/** Toutes les matières de l'année en cours, tous niveaux. */
+export async function fetchScoreProgress(): Promise<SubjectScoreProgress[]> {
+  const { data } = await apiClient.get<{ data: SubjectScoreProgress[] }>('/scores/progress')
   return data.data
 }
 

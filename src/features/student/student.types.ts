@@ -1,3 +1,4 @@
+import type { StatusVariant } from '@/design-system/ui/badge'
 import type { Level } from '@/features/academic-year'
 
 export type Sex = 'M' | 'F'
@@ -12,11 +13,11 @@ export type AcademicStatusCode = 'P' | 'C' | 'R' | 'T'
 
 export const ACADEMIC_STATUS_CODES: AcademicStatusCode[] = ['P', 'C', 'R', 'T']
 
-export const ACADEMIC_STATUS_VARIANTS: Record<AcademicStatusCode, 'success' | 'warning' | 'destructive' | 'accent'> = {
+export const ACADEMIC_STATUS_VARIANTS: Record<AcademicStatusCode, StatusVariant> = {
   P: 'success',
   C: 'warning',
-  R: 'destructive',
-  T: 'accent',
+  R: 'failure',
+  T: 'neutral',
 }
 
 /** Le même code dit comme une décision annuelle : Résultats, Dashboard, bascule d'année. */
@@ -98,6 +99,16 @@ export interface ArchivedStudentFilters {
 
 export function studentFullName(s: { first_name: string; last_name: string | null }): string {
   return `${s.first_name} ${s.last_name ?? ''}`.trim()
+}
+
+/** Mot par mot : les listes affichent « NOM Prénom », on doit pouvoir le taper dans les deux sens. */
+export function matchesStudent(student: Student, search: string): boolean {
+  const text = `${studentFullName(student)} ${student.id}`.toLowerCase()
+  return search
+    .toLowerCase()
+    .trim()
+    .split(/\s+/)
+    .every((word) => text.includes(word))
 }
 
 export type StudentSortKey = 'id' | 'name' | 'birthday' | 'state' | 'registered'

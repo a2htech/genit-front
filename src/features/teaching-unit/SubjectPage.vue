@@ -50,14 +50,11 @@ const siblings = computed(() => {
 </script>
 
 <template>
-  <RouterLink
-    :to="{ name: 'teaching-units' }"
-    class="mb-5 inline-flex items-center gap-1.5 text-[13px] font-bold text-muted-foreground no-underline hover:text-foreground"
-  >
-    <ArrowLeftIcon class="size-3.5" /> Unités d'enseignement
+  <RouterLink :to="{ name: 'teaching-units' }" class="back-link">
+    <ArrowLeftIcon class="size-4" /> Unités d'enseignement
   </RouterLink>
 
-  <div v-if="isPending" class="border-2 border-border bg-card p-10 shadow-brutal-lg">
+  <div v-if="isPending" class="surface p-5 lg:p-10">
     <Skeleton class="h-5 w-40" />
     <Skeleton class="mt-3 h-8 w-72" />
     <Skeleton class="mt-2 h-4 w-56" />
@@ -72,15 +69,15 @@ const siblings = computed(() => {
   </Empty>
 
   <template v-else>
-    <div class="border-2 border-border bg-card shadow-brutal-lg">
-      <div class="border-b-2 border-border p-10">
+    <div class="surface">
+      <div class="border-b-2 border-border p-5 lg:p-10">
         <div class="flex flex-wrap items-center gap-2.5">
           <Badge variant="default">{{ subject.teaching_unit.class }}</Badge>
           <Badge>Semestre {{ subject.teaching_unit.semester }}</Badge>
           <Badge v-if="isRetired(subject)" variant="warning">Plus enseignée</Badge>
         </div>
-        <h1 class="mt-3 font-heading text-[32px] leading-tight font-extrabold">{{ subject.name }}</h1>
-        <div class="mt-2 text-sm font-semibold text-muted-foreground">
+        <h1 class="mt-4 page-title">{{ subject.name }}</h1>
+        <div class="mt-3 text-muted-foreground">
           {{ subject.teaching_unit.code }} · {{ subject.teaching_unit.name }}
         </div>
       </div>
@@ -91,25 +88,25 @@ const siblings = computed(() => {
           :key="fact.label"
           class="border-b-2 border-border px-6 py-5 last:border-b-0 md:border-r-2 md:border-b-0 md:last:border-r-0"
         >
-          <dt class="text-[11px] font-bold tracking-wide text-muted-foreground uppercase">{{ fact.label }}</dt>
-          <dd class="mt-1 text-[15px] font-bold">{{ fact.value }}</dd>
+          <dt class="text-muted-foreground">{{ fact.label }}</dt>
+          <dd class="mt-1 font-bold">{{ fact.value }}</dd>
         </div>
       </dl>
     </div>
 
     <section class="mt-10">
-      <h2 class="mb-4 font-heading text-lg font-extrabold">Autres matières de l'UE</h2>
-      <p v-if="siblings.length === 0" class="text-sm text-muted-foreground">C'est la seule matière de cette UE.</p>
-      <ul v-else class="border-2 border-border bg-card shadow-brutal-sm">
-        <li v-for="s in siblings" :key="s.id" class="border-b border-border/30 last:border-b-0">
+      <h2 class="mb-4 section-title">Autres matières de l'UE</h2>
+      <p v-if="siblings.length === 0" class="text-muted-foreground">C'est la seule matière de cette UE.</p>
+      <ul v-else class="surface">
+        <li v-for="s in siblings" :key="s.id" class="border-b border-border/15 last:border-b-0">
           <RouterLink
             :to="{ name: 'subject-detail', params: { subjectId: s.id } }"
             class="flex items-center justify-between gap-3 px-5 py-3 text-foreground no-underline hover:bg-muted"
           >
-            <span class="text-sm font-semibold">{{ s.name }}</span>
-            <span class="flex items-center gap-2">
+            <span class="font-semibold">{{ s.name }}</span>
+            <span class="flex items-center gap-4">
               <Badge v-if="isRetired(s)" variant="warning">Plus enseignée</Badge>
-              <Badge variant="accent">{{ s.credit }} crédits</Badge>
+              <span class="tabular-nums">{{ s.credit }} crédits</span>
             </span>
           </RouterLink>
         </li>

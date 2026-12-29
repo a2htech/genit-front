@@ -15,10 +15,12 @@ import {
 } from '@/design-system/ui/combobox'
 import { Spinner } from '@/design-system/ui/spinner'
 import { studentFullName, type Student } from '@/features/student'
-import { useRetakeEligibleStudentsQuery } from './score.queries'
+import { useVoluntaryStudentsQuery } from './score.queries'
+import type { ExamSession } from './score.types'
 
 const props = defineProps<{
   subjectId: number | null
+  session: ExamSession
   excludedIds: number[]
 }>()
 
@@ -26,7 +28,11 @@ const emit = defineEmits<{ add: [student: Student] }>()
 
 const search = ref('')
 const debouncedSearch = refDebounced(search, 300)
-const { data: results, isFetching } = useRetakeEligibleStudentsQuery(toRef(props, 'subjectId'), debouncedSearch)
+const { data: results, isFetching } = useVoluntaryStudentsQuery(
+  toRef(props, 'subjectId'),
+  toRef(props, 'session'),
+  debouncedSearch,
+)
 const options = computed(() => (results.value ?? []).filter((s) => !props.excludedIds.includes(s.id)))
 
 function onSelect(value: unknown) {
@@ -43,10 +49,12 @@ function onSelect(value: unknown) {
       <ComboboxTrigger as-child>
         <button
           type="button"
-          class="flex w-full items-center gap-2 py-1 text-sm font-bold text-muted-foreground hover:text-foreground"
+          class="flex w-full items-center gap-2 py-1 font-semibold text-muted-foreground hover:text-foreground"
         >
           <PlusIcon class="size-4" />
-          Ajouter un étudiant au rattrapage
+          {{
+            session === 'normale' ? 'Ajouter un étudiant qui repasse la matière' : 'Ajouter un étudiant au rattrapage'
+          }}
         </button>
       </ComboboxTrigger>
     </ComboboxAnchor>

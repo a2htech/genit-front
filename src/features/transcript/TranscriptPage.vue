@@ -111,12 +111,12 @@ const statusChoices = computed<AcademicStatusLabel[]>(() =>
 const statusClass: Record<AcademicStatusLabel, string> = {
   PASSED: 'bg-success text-success-foreground',
   CONDITIONAL: 'bg-warning text-warning-foreground',
-  FAILED: 'bg-destructive text-destructive-foreground',
+  FAILED: 'bg-critical text-critical-foreground',
   COMPLETED: 'bg-accent text-accent-foreground',
 }
 
 function mentionVariant(mention: Mention) {
-  return mention === 'NV' ? 'destructive' : 'success'
+  return mention === 'NV' ? 'failure' : 'success'
 }
 
 function wasRetaken(subject: TranscriptSubject) {
@@ -161,7 +161,7 @@ async function exportTranscript(format: TranscriptFileFormat) {
 </script>
 
 <template>
-  <h1 class="mb-5 font-heading text-2xl font-extrabold">Fiche individuelle de résultats</h1>
+  <h1 class="mb-6 page-title lg:mb-8">Fiche individuelle de résultats</h1>
 
   <div class="mb-6.5 flex flex-wrap items-center gap-3">
     <Combobox
@@ -201,32 +201,40 @@ async function exportTranscript(format: TranscriptFileFormat) {
       <ToggleGroupItem v-for="n in levelOptions" :key="n.value" :value="n.value">{{ n.value }}</ToggleGroupItem>
     </ToggleGroup>
 
-    <nav v-if="position >= 0" aria-label="Navigation entre étudiants" class="ml-auto flex items-center gap-2">
+    <nav
+      v-if="position >= 0"
+      aria-label="Navigation entre étudiants"
+      class="ml-auto flex items-center gap-2 max-sm:w-full max-sm:justify-between"
+    >
       <Button
         variant="outline"
         emphasis="compact"
         size="sm"
+        class="min-w-0 shrink"
         :disabled="!previousStudent"
         :aria-label="siblingLabel('Précédent', previousStudent)"
         :title="siblingLabel('Précédent', previousStudent)"
         @click="openTranscript(previousStudent, route.query)"
       >
         <ChevronLeftIcon aria-hidden="true" />
-        <span class="max-w-40 truncate">{{ previousStudent ? studentFullName(previousStudent) : 'Précédent' }}</span>
+        <span class="max-w-24 truncate sm:max-w-40">{{
+          previousStudent ? studentFullName(previousStudent) : 'Précédent'
+        }}</span>
       </Button>
-      <span class="text-xs font-bold text-muted-foreground tabular-nums">
+      <span class="whitespace-nowrap text-muted-foreground tabular-nums">
         {{ position + 1 }} / {{ listStudents.length }}
       </span>
       <Button
         variant="outline"
         emphasis="compact"
         size="sm"
+        class="min-w-0 shrink"
         :disabled="!nextStudent"
         :aria-label="siblingLabel('Suivant', nextStudent)"
         :title="siblingLabel('Suivant', nextStudent)"
         @click="openTranscript(nextStudent, route.query)"
       >
-        <span class="max-w-40 truncate">{{ nextStudent ? studentFullName(nextStudent) : 'Suivant' }}</span>
+        <span class="max-w-24 truncate sm:max-w-40">{{ nextStudent ? studentFullName(nextStudent) : 'Suivant' }}</span>
         <ChevronRightIcon aria-hidden="true" />
       </Button>
     </nav>
@@ -237,7 +245,7 @@ async function exportTranscript(format: TranscriptFileFormat) {
     <EmptyDescription>Choisissez un étudiant ci-dessus pour afficher sa fiche.</EmptyDescription>
   </Empty>
 
-  <div v-else-if="isPending" class="border-2 border-border bg-card shadow-brutal-lg">
+  <div v-else-if="isPending" class="surface">
     <div class="flex items-center justify-between gap-6 border-b-2 border-border px-6 py-5">
       <Skeleton class="h-8 w-64" />
       <Skeleton class="size-14" />
@@ -260,7 +268,7 @@ async function exportTranscript(format: TranscriptFileFormat) {
     <EmptyDescription>Ce niveau ne compte pas encore assez de notes saisies pour générer une fiche.</EmptyDescription>
   </Empty>
 
-  <article v-else class="border-2 border-border bg-card shadow-brutal-lg">
+  <article v-else class="surface">
     <header
       class="grid grid-cols-[1fr_auto_1fr] items-center gap-6 border-b-2 border-border px-6 py-5 text-xs leading-relaxed font-bold uppercase"
     >
@@ -295,7 +303,7 @@ async function exportTranscript(format: TranscriptFileFormat) {
       </p>
     </section>
 
-    <div class="p-6">
+    <div class="p-4 xl:p-6">
       <p class="text-xs text-muted-foreground">
         <template v-for="(label, code) in MENTION_LABEL_FR" :key="code">
           <span class="font-bold text-foreground">{{ code }}</span> : {{ label }}.&nbsp;
@@ -309,57 +317,52 @@ async function exportTranscript(format: TranscriptFileFormat) {
           Semestre {{ sem.number }}
         </h3>
 
-        <Table class="min-w-240 table-fixed border-collapse">
+        <Table
+          flush
+          class="min-w-200 table-fixed border-collapse border-2 border-border text-sm [&_td]:h-auto [&_td]:p-1.5 [&_th]:h-auto [&_th]:px-0.5 [&_th]:py-1 [&_th]:text-xs"
+        >
           <colgroup>
-            <col class="w-[24%]" />
-            <col class="w-[6%]" />
+            <col class="w-[22.5%]" />
+            <col class="w-[4.5%]" />
             <col class="w-[6%]" />
             <col class="w-[4%]" />
             <template v-for="session in SESSIONS" :key="session.key">
-              <col :class="session.key === 'retakeSession' ? 'w-[10%]' : 'w-[8%]'" />
-              <col class="w-[7%]" />
-              <col class="w-[7%]" />
-              <col class="w-[7%]" />
+              <col :class="session.key === 'retakeSession' ? 'w-[13.5%]' : 'w-[6.5%]'" />
+              <col class="w-[7.5%]" />
+              <col class="w-[6.5%]" />
+              <col class="w-[7.5%]" />
             </template>
           </colgroup>
           <TableHeader>
             <TableRow>
-              <TableHead rowspan="2" class="h-auto py-2">Enseignements</TableHead>
-              <TableHead rowspan="2" class="h-auto border-l border-border px-1 py-2 text-center whitespace-normal">
-                Vol. hor.
-              </TableHead>
-              <TableHead rowspan="2" class="h-auto border-l border-border px-1 py-2 text-center">Crédits</TableHead>
-              <TableHead rowspan="2" class="h-auto border-l border-border px-1 py-2 text-center">Coef</TableHead>
+              <TableHead rowspan="2" class="pl-1.5!">Enseignements</TableHead>
+              <TableHead rowspan="2" class="border-l border-border text-center whitespace-normal">Vol. hor.</TableHead>
+              <TableHead rowspan="2" class="border-l border-border text-center">Crédits</TableHead>
+              <TableHead rowspan="2" class="border-l border-border text-center">Coef</TableHead>
               <TableHead
                 v-for="session in SESSIONS"
                 :key="session.key"
                 colspan="4"
-                class="h-auto border-l-2 border-border py-2 text-center"
+                class="border-l-2 border-border text-center"
               >
                 {{ session.label }}
               </TableHead>
             </TableRow>
             <TableRow class="border-t border-border">
               <template v-for="session in SESSIONS" :key="session.key">
-                <TableHead class="h-auto border-l-2 border-border px-1 py-2 text-center">Notes</TableHead>
-                <TableHead class="h-auto border-l border-border px-1 py-2 text-center whitespace-normal">
-                  Moyenne UE
-                </TableHead>
-                <TableHead class="h-auto border-l border-border px-1 py-2 text-center whitespace-normal">
-                  Crédits acquis
-                </TableHead>
-                <TableHead class="h-auto border-l border-border px-1 py-2 text-center">Mention</TableHead>
+                <TableHead class="border-l-2 border-border text-center">Notes</TableHead>
+                <TableHead class="border-l border-border text-center whitespace-normal">Moyenne UE</TableHead>
+                <TableHead class="border-l border-border text-center whitespace-normal">Crédits acquis</TableHead>
+                <TableHead class="border-l border-border text-center">Mention</TableHead>
               </template>
             </TableRow>
           </TableHeader>
           <TableBody>
             <template v-for="ue in sem.teachingUnits" :key="ue.code">
               <TableRow class="border-t-2 border-b border-border hover:bg-transparent">
-                <TableCell class="px-2 py-1.5 font-bold whitespace-normal uppercase">
-                  {{ ue.code }} : {{ ue.name }}
-                </TableCell>
+                <TableCell class="font-bold uppercase"> {{ ue.code }} : {{ ue.name }} </TableCell>
                 <TableCell class="border-l border-border" />
-                <TableCell class="border-l border-border px-1 py-1.5 text-center font-bold">{{ ue.credits }}</TableCell>
+                <TableCell class="border-l border-border text-center font-bold">{{ ue.credits }}</TableCell>
                 <TableCell class="border-l border-border" />
                 <template v-for="session in SESSIONS" :key="session.key">
                   <TableCell class="border-l-2 border-border" />
@@ -372,10 +375,11 @@ async function exportTranscript(format: TranscriptFileFormat) {
                   <TableCell :rowspan="ue.subjects.length + 1" class="border-l border-border text-center tabular-nums">
                     {{ ue[session.key].creditsEarned }}
                   </TableCell>
-                  <TableCell :rowspan="ue.subjects.length + 1" class="border-l border-border text-center">
+                  <TableCell :rowspan="ue.subjects.length + 1" class="border-l border-border px-1! text-center">
                     <Badge
                       :variant="mentionVariant(ue[session.key].mention)"
                       :title="MENTION_LABEL_FR[ue[session.key].mention]"
+                      class="gap-1 text-sm"
                     >
                       {{ ue[session.key].mention }}
                     </Badge>
@@ -384,21 +388,16 @@ async function exportTranscript(format: TranscriptFileFormat) {
               </TableRow>
 
               <TableRow v-for="subj in ue.subjects" :key="subj.id" class="border-b border-border">
-                <TableCell class="px-2 py-1.5 whitespace-normal">{{ subj.name }}</TableCell>
-                <TableCell class="border-l border-border px-1 py-1.5 text-center tabular-nums">
-                  {{ subj.hourlyVolume }}h
-                </TableCell>
-                <TableCell class="border-l border-border px-1 py-1.5 text-center tabular-nums">
-                  {{ subj.credits }}
-                </TableCell>
+                <TableCell>{{ subj.name }}</TableCell>
+                <TableCell class="border-l border-border text-center tabular-nums">{{ subj.hourlyVolume }}h</TableCell>
+                <TableCell class="border-l border-border text-center tabular-nums">{{ subj.credits }}</TableCell>
                 <TableCell class="border-l border-border" />
-                <TableCell
-                  class="border-l-2 border-border px-1 py-1.5 text-center tabular-nums"
-                  :class="isFailingNote(subj.regularSession) && 'text-destructive'"
-                >
-                  {{ formatNote(subj.regularSession) }}
+                <TableCell class="border-l-2 border-border text-center tabular-nums">
+                  <span :class="isFailingNote(subj.regularSession) && 'mark-alert'">
+                    {{ formatNote(subj.regularSession) }}
+                  </span>
                 </TableCell>
-                <TableCell class="border-l-2 border-border px-1 py-1 tabular-nums">
+                <TableCell class="border-l-2 border-border tabular-nums">
                   <div class="flex items-center justify-center gap-1">
                     <template v-if="isDeliberated(subj.retakeSession)">
                       <span class="sr-only">délibérée, note obtenue</span>
@@ -407,7 +406,7 @@ async function exportTranscript(format: TranscriptFileFormat) {
                     <span
                       :class="[
                         wasRetaken(subj) && 'font-bold',
-                        isFailingNote(retakeColumnNote(subj)) ? 'text-destructive' : wasRetaken(subj) && 'text-primary',
+                        isFailingNote(retakeColumnNote(subj)) ? 'mark-alert' : wasRetaken(subj) && 'text-primary',
                       ]"
                       :title="wasRetaken(subj) ? 'Note de rattrapage' : 'Note de la normale reportée'"
                     >
@@ -436,7 +435,10 @@ async function exportTranscript(format: TranscriptFileFormat) {
           Résultats semestre {{ sem.number }}
         </h4>
 
-        <Table class="table-fixed border-collapse">
+        <Table
+          flush
+          class="table-fixed border-collapse border-2 border-border [&_td]:h-auto [&_th]:h-auto [&_th]:py-2 [&_th]:whitespace-normal"
+        >
           <TableHeader>
             <TableRow>
               <TableHead
@@ -454,7 +456,6 @@ async function exportTranscript(format: TranscriptFileFormat) {
               <TableCell
                 v-for="(session, i) in SESSIONS"
                 :key="session.key"
-                class="py-2"
                 :class="i > 0 && 'border-l-2 border-border'"
               >
                 Crédits validés :
@@ -465,7 +466,6 @@ async function exportTranscript(format: TranscriptFileFormat) {
               <TableCell
                 v-for="(session, i) in SESSIONS"
                 :key="session.key"
-                class="py-2 whitespace-normal"
                 :class="i > 0 && 'border-l-2 border-border'"
               >
                 <span class="sr-only">Résultat : {{ STATUS_LABEL_FR[sem.result[session.key].status] }}</span>
@@ -492,7 +492,7 @@ async function exportTranscript(format: TranscriptFileFormat) {
         </Table>
       </section>
 
-      <section class="mt-10 border-2 border-border shadow-brutal-md">
+      <section class="mt-10 border-2 border-border">
         <div
           class="border-b-2 border-border px-4 py-3 font-heading text-lg font-extrabold uppercase"
           :class="statusClass[transcript.annualResult]"
@@ -511,7 +511,7 @@ async function exportTranscript(format: TranscriptFileFormat) {
       <p class="mx-auto mt-10 max-w-56 text-center text-sm">Le Doyen de la {{ transcript.institution.faculty }}</p>
     </div>
 
-    <footer class="flex justify-end gap-3 border-t-2 border-border p-6">
+    <footer class="flex flex-wrap justify-end gap-3 border-t-2 border-border p-6">
       <Button variant="secondary" :disabled="!!exporting" @click="exportTranscript('docx')">
         {{ exporting === 'docx' ? 'Export en cours…' : 'Exporter en Word' }}
       </Button>

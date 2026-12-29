@@ -7,7 +7,8 @@ import {
   downloadScoreSheet,
   fetchCurrentYearRetakeScore,
   fetchEligibleStudents,
-  fetchRetakeEligibleStudents,
+  fetchScoreProgress,
+  fetchVoluntaryStudents,
   storeScoresForSubject,
   updateScore,
 } from './score.api'
@@ -16,8 +17,12 @@ mockDownloadLink()
 
 testApiCalls([
   ['GET /subjects/3/eligible-students', () => fetchEligibleStudents(3), BODY.data],
-  ['GET /subjects/3/retake-eligible-students', () => fetchRetakeEligibleStudents(3, ''), BODY.data],
-  ['GET /subjects/3/retake-eligible-students?name=Rabe', () => fetchRetakeEligibleStudents(3, 'Rabe'), BODY.data],
+  ['GET /subjects/3/regular-eligible-students', () => fetchVoluntaryStudents(3, 'normale', ''), BODY.data],
+  [
+    'GET /subjects/3/retake-eligible-students?name=Rabe',
+    () => fetchVoluntaryStudents(3, 'rattrapage', 'Rabe'),
+    BODY.data,
+  ],
   [
     'POST /subjects/3/scores {"subject_id":3,"session":"2","class_year":2026,"scores":[{"student_id":7,"score":null}]}',
     () =>
@@ -37,6 +42,7 @@ testApiCalls([
     BODY.data,
   ],
   ['PUT /scores/4/deliberation {"score":10}', () => deliberateScore(4, 10), BODY.data],
+  ['GET /scores/progress', () => fetchScoreProgress(), BODY.data],
   ['GET /scores/sheet?class=M1', () => downloadScoreSheet('M1')],
   ['GET /scores/sheet?class=M1&subject_id=3', () => downloadScoreSheet('M1', 3)],
 ])

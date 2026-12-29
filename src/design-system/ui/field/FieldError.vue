@@ -33,7 +33,7 @@ const content = computed(() => {
     v-if="$slots.default || content"
     role="alert"
     data-slot="field-error"
-    :class="cn('text-sm font-normal text-destructive', props.class)"
+    :class="cn('w-fit mark-alert py-0.5 text-sm', props.class)"
   >
     <slot v-if="$slots.default" />
 
